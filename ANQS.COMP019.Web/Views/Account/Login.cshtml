@@ -1,0 +1,98 @@
+﻿@model ANQS.COMP019.Web.Models.LoginViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Sign in";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - KOKU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/koku-auth.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="auth">
+        <aside class="board">
+            <svg class="accent a1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11.5V16c3 2.5 9 2.5 12 0v-4.5" /></svg>
+            <svg class="accent a2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+            <svg class="accent a3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h10l4 4v14H5z" /><path d="M9 11h6M9 15h6" /></svg>
+            <svg class="accent a4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10" /></svg>
+
+            <div class="mascot-stage">
+                <span class="wave" aria-hidden="true"></span>
+                <span class="wave w2" aria-hidden="true"></span>
+                <span class="wave w3" aria-hidden="true"></span>
+                <div class="mascot-float">
+                    <img src="~/images/koku-mascot.png" alt="KOKU Mascot" class="koku-mascot" />
+                </div>
+            </div>
+
+            <div class="board-copy">
+                <h2>Every class notice, in one place.</h2>
+                <p>Official announcements, schedules, and deadlines for BSCS 2-5, away from the group chat.</p>
+            </div>
+
+            <div class="pins">
+                <div class="pin"><span class="chip">Pinned</span><h3>Midterm schedule posted</h3><p>See the calendar for your subjects</p></div>
+                <div class="pin"><span class="chip urgent">Urgent</span><h3>Room change for tomorrow</h3><p>Onsite class moved to Room 305</p></div>
+                <div class="pin"><span class="chip due">Due Friday</span><h3>Case study submission</h3><p>Add it to your to-do list</p></div>
+            </div>
+        </aside>
+
+        <div class="panel">
+            <main class="panel-main">
+                <section class="card">
+                    <div class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 0 1 1.5 1.5v.6A6.5 6.5 0 0 1 18.5 10.5V15l2 2.5V19h-17v-1.5l2-2.5v-4.5A6.5 6.5 0 0 1 10.5 4.1v-.6A1.5 1.5 0 0 1 12 2z" /><path d="M9.5 20.5h5a2.5 2.5 0 0 1-5 0z" /></svg></div>
+                    <h1>Sign in to KOKU</h1>
+                    <p class="lead">Welcome back. Enter your credentials to access your classes and assessments.</p>
+
+                    <form asp-action="Login" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly"></div>
+
+                        <div class="field">
+                            <div class="label-row"><label asp-for="StudentNumber"></label></div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8.5" cy="11" r="2" /><path d="M5.5 16c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3M14.5 10h4M14.5 14h3" /></svg>
+                                <input asp-for="StudentNumber" placeholder="Student Number" autocomplete="username" autofocus />
+                            </div>
+                            <span asp-validation-for="StudentNumber" class="error"></span>
+                        </div>
+
+                        <div class="field">
+                            <div class="label-row">
+                                <label asp-for="Password"></label>
+                                <a class="link forgot" asp-action="ForgotPassword">Forgot password?</a>
+                            </div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+                                <input asp-for="Password" placeholder="Password" autocomplete="current-password" />
+                                <button type="button" class="toggle" id="togglePw" aria-controls="Password" aria-pressed="false">Show</button>
+                            </div>
+                            <span asp-validation-for="Password" class="error"></span>
+                        </div>
+
+                        <button type="submit" class="btn-primary">Sign in</button>
+                    </form>
+
+                    <p class="foot">New to KOKU? <a class="link" asp-action="Register">Create an account</a></p>
+                </section>
+            </main>
+
+            <div class="panel-bottom">&copy; 2026 KOKU. Built for BSCS 2-5, PUP.</div>
+        </div>
+    </div>
+    <script>
+            const pw = document.getElementById('Password'), btn = document.getElementById('togglePw');
+            btn.addEventListener('click', () => {
+                const show = pw.type === 'password';
+                pw.type = show ? 'text' : 'password';
+                btn.textContent = show ? 'Hide' : 'Show';
+                btn.setAttribute('aria-pressed', show);
+            });
+    </script>
+</body>
+</html>
