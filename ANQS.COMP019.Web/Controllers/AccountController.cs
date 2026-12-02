@@ -43,8 +43,10 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            // Temporary UI preview state (to be wired to ASP.NET Identity pending-approval flow later)
-            TempData["RegistrationPending"] = $"Account request submitted for {model.FullName} ({model.StudentNumber}). You can sign in once the Class President approves your account.";
+            // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml
+            TempData["PendingFirstName"] = model.FirstName;
+            TempData["PendingStudentNumber"] = model.StudentNumber;
+
             return RedirectToAction("Login");
         }
     }

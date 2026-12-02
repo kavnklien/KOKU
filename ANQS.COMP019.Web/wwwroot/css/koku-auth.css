@@ -172,8 +172,8 @@ body {
     align-items: center;
     gap: var(--s3);
     width: min(100%,360px);
-    height: 64px;
-    padding: 0 var(--s4);
+    min-height: 64px;
+    padding: var(--s2) var(--s4);
     background: var(--white);
     color: var(--ink);
     border-radius: var(--s4);
@@ -190,7 +190,7 @@ body {
     }
 
     .pin.is-featured {
-        height: 68px;
+        min-height: 68px;
         box-shadow: 0 14px 28px rgba(7,40,38,.38),inset 4px 0 0 var(--teal)
     }
 
@@ -343,7 +343,8 @@ body {
     color: var(--ink-soft);
     font-size: var(--fs-sm);
     line-height: 1.5;
-    text-align: center
+    text-align: center;
+    text-wrap: balance
 }
 
 .field {
@@ -594,6 +595,486 @@ a.link {
     line-height: 1.5;
     color: var(--ink-soft)
 }
+/* ---- Register page: full-screen canvas (scoped; Login is unaffected) ---- */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0
+}
+
+.reg-page {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: radial-gradient(circle at 50% 45%,rgba(204,251,241,.85) 0,rgba(204,251,241,.35) 34%,rgba(240,253,250,0) 64%),var(--canvas)
+}
+
+    .reg-page::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: linear-gradient(rgba(13,148,136,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(13,148,136,.08) 1px,transparent 1px);
+        background-size: var(--grid) var(--grid)
+    }
+
+.reg-header, .reg-footer {
+    display: flex;
+    align-items: center;
+    padding: var(--s2) clamp(16px,4vw,48px)
+}
+
+.reg-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    color: var(--ink);
+    text-decoration: none
+}
+
+    .reg-brand img {
+        display: block;
+        height: 36px;
+        width: auto;
+        flex-shrink: 0
+    }
+
+.reg-brand-name {
+    display: block;
+    font-weight: 700;
+    font-size: var(--fs-md);
+    letter-spacing: .14em;
+    line-height: 1.15
+}
+
+.reg-brand-sub {
+    display: block;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    color: var(--ink-soft)
+}
+
+.reg-main {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: var(--s1) clamp(16px,4vw,48px)
+}
+
+.reg-card {
+    width: 100%;
+    max-width: 640px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: 22px 32px;
+    box-shadow: 0 16px 40px rgba(17,94,89,.1)
+}
+
+.reg-badge {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto var(--s2);
+    border-radius: 12px;
+    background: var(--mint)
+}
+
+    .reg-badge svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        color: var(--teal)
+    }
+
+.reg-card h1 {
+    margin: 0 0 var(--s1);
+    font-size: var(--fs-lg);
+    line-height: 1.25;
+    font-weight: 700;
+    text-align: center
+}
+
+.reg-card .lead {
+    margin-bottom: var(--s3);
+    text-wrap: balance
+}
+
+.reg-card .field {
+    margin-bottom: var(--s3)
+}
+
+.reg-card .label-row {
+    margin-bottom: var(--s2)
+}
+
+.reg-card .error:empty {
+    margin: 0
+}
+
+.reg-card .error {
+    margin-top: var(--s1)
+}
+/* identical metrics in every state so focusing never changes text size or moves the Show button */
+.reg-card .control input,
+.reg-card .control input:hover,
+.reg-card .control input:focus,
+.reg-card .control input[type="text"],
+.reg-card .control input[type="password"] {
+    height: 42px;
+    font-family: var(--font);
+    font-size: .9rem;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: normal;
+    padding: 0 var(--s4) 0 44px
+}
+
+    .reg-card .control input::placeholder {
+        font-size: .9rem;
+        font-family: var(--font)
+    }
+
+.reg-card #Password, .reg-card #ConfirmPassword {
+    padding-right: 76px
+}
+
+.reg-card .control input.is-valid {
+    border-color: var(--teal)
+}
+
+.req {
+    margin-left: 2px;
+    color: var(--danger);
+    font-weight: 700
+}
+
+.req-note {
+    margin: 0 0 var(--s3);
+    text-align: right;
+    font-size: var(--fs-xs);
+    color: var(--ink-soft)
+}
+
+.hint {
+    display: block;
+    margin-top: 6px;
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    color: var(--ink-soft)
+}
+
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+    margin: var(--s3) 0 0;
+    padding: var(--s3) var(--s4);
+    background: var(--mint);
+    border-radius: var(--radius-field);
+    color: var(--ink);
+    font-size: var(--fs-xs);
+    line-height: 1.5
+}
+
+    .notice svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: var(--teal-deep)
+    }
+
+.reg-card .toggle {
+    height: 30px
+}
+
+#StudentNumber:not(:placeholder-shown) {
+    text-transform: uppercase
+}
+
+.reg-row {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 var(--s4)
+}
+
+.criteria {
+    margin: var(--s1) 0 10px;
+    padding: 10px var(--s4);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field)
+}
+
+.criteria-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: var(--fs-sm);
+    font-weight: 600
+}
+
+.crit-count {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums
+}
+
+.criteria.is-complete .crit-count {
+    color: var(--teal-deep)
+}
+
+.crit-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: var(--s2) var(--s3)
+}
+
+    .crit-list li {
+        display: flex;
+        align-items: center;
+        white-space: nowrap;
+        gap: var(--s2);
+        font-size: var(--fs-xs);
+        color: var(--ink-soft);
+        transition: color .2s
+    }
+
+    .crit-list svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0
+    }
+
+    .crit-list .no {
+        color: #8DB5AF
+    }
+
+    .crit-list .ok {
+        display: none;
+        color: var(--teal)
+    }
+
+    .crit-list li.is-met {
+        color: var(--teal-deep);
+        font-weight: 600
+    }
+
+        .crit-list li.is-met .ok {
+            display: block
+        }
+
+        .crit-list li.is-met .no {
+            display: none
+        }
+
+.reg-terms {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3)
+}
+
+    .reg-terms input {
+        flex-shrink: 0;
+        width: 20px;
+        height: 20px;
+        margin: 1px 0 0;
+        accent-color: var(--teal-deep);
+        cursor: pointer
+    }
+
+        .reg-terms input[aria-invalid="true"], .reg-terms input.input-validation-error {
+            outline: 2px solid var(--danger);
+            outline-offset: 2px
+        }
+
+    .reg-terms label {
+        font-size: var(--fs-sm);
+        font-weight: 400;
+        line-height: 1.45;
+        color: var(--ink);
+        cursor: pointer
+    }
+
+.reg-card .btn-primary {
+    height: 44px;
+    margin-top: var(--s4)
+}
+
+a.btn-primary {
+    text-decoration: none
+}
+
+.reg-card .foot {
+    margin-top: var(--s4);
+    padding-top: var(--s4)
+}
+
+.reg-footer {
+    font-size: var(--fs-xs);
+    color: #476B66
+}
+
+@media (max-height:940px) and (min-width:768px) {
+    .reg-brand img {
+        height: 32px
+    }
+
+    .reg-header, .reg-footer {
+        padding-top: var(--s1);
+        padding-bottom: var(--s1)
+    }
+
+    .reg-card {
+        padding: 22px 32px
+    }
+
+    .reg-badge {
+        width: 36px;
+        height: 36px;
+        margin-bottom: var(--s2)
+    }
+
+    .reg-card .field {
+        margin-bottom: 10px
+    }
+
+    .reg-card .label-row {
+        margin-bottom: 6px
+    }
+
+    .criteria {
+        padding: 8px var(--s4);
+        margin-bottom: 10px
+    }
+
+    .notice {
+        margin-top: 10px;
+        padding: 10px var(--s4)
+    }
+
+    .reg-card .btn-primary {
+        margin-top: var(--s3)
+    }
+
+    .reg-card .foot {
+        margin-top: var(--s3);
+        padding-top: var(--s3)
+    }
+}
+
+@media (max-width:767px) {
+    .reg-row {
+        grid-template-columns: 1fr
+    }
+
+    .reg-card {
+        padding: 24px 20px 20px;
+        border-radius: 20px
+    }
+
+    .reg-footer {
+        justify-content: center;
+        text-align: center
+    }
+}
+
+@media (max-height:800px) and (min-width:768px) {
+    .reg-badge {
+        display: none
+    }
+}
+
+@media (max-width:640px) {
+    .crit-list {
+        grid-template-columns: repeat(2,minmax(0,1fr))
+    }
+}
+
+@media (max-width:420px) {
+    .crit-list {
+        grid-template-columns: 1fr
+    }
+}
+
+@media (max-width:420px) {
+    .reg-brand-sub {
+        display: none
+    }
+}
+/* ---- Registration submitted (pending approval) ---- */
+.reg-card--done {
+    max-width: 520px;
+    padding: 36px 36px 32px;
+    text-align: center
+}
+
+.done-badge {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto var(--s4);
+    border-radius: 50%;
+    background: var(--mint)
+}
+
+    .done-badge svg {
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        color: var(--teal-deep)
+    }
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    height: 28px;
+    padding: 0 var(--s3);
+    margin: var(--s1) 0 var(--s4);
+    border-radius: 999px;
+    background: #FEF0C7;
+    color: #92400E;
+    font-size: var(--fs-xs);
+    font-weight: 600
+}
+
+    .status-pill svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0
+    }
+
+.reg-card--done p {
+    margin: 0 0 var(--s3);
+    color: var(--ink-soft);
+    font-size: var(--fs-sm);
+    line-height: 1.6
+}
+
+.reg-card--done .btn-primary {
+    margin-top: var(--s5)
+}
 
 .panel-bottom {
     text-align: center;
@@ -638,7 +1119,7 @@ a.link {
     }
 
     .pin, .pin.is-featured {
-        height: 56px
+        min-height: 56px
     }
 
     .pins {
@@ -794,5 +1275,144 @@ a.link {
     .btn-primary .spinner {
         border-top-color: #fff;
         border-right-color: #fff
+    }
+}
+
+/* ---- Feedback states: status banners + pending-approval pop-up (append to the bottom) ---- */
+.banner {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s3);
+    margin: 0 0 var(--s3);
+    padding: 10px var(--s4);
+    border-radius: var(--radius-field);
+    font-size: var(--fs-xs);
+    line-height: 1.5
+}
+
+    .banner[hidden] {
+        display: none
+    }
+
+    .banner svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        margin-top: 1px
+    }
+
+.banner--warn {
+    background: #FEF0C7;
+    border: 1px solid #FDE08A;
+    color: #7A2E0E
+}
+
+.banner--error {
+    background: var(--danger-bg);
+    border: 1px solid #FDA29B;
+    color: var(--danger)
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: var(--s4);
+    background: rgba(19,78,74,.55);
+    animation: modal-fade .2s ease-out both
+}
+
+.modal-card {
+    width: 100%;
+    max-width: 420px;
+    padding: var(--s8) var(--s8) var(--s6);
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: 0 24px 60px rgba(7,40,38,.35);
+    text-align: center;
+    animation: modal-pop .25s var(--ease) both
+}
+
+.modal-badge {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto var(--s4);
+    border-radius: 50%;
+    background: var(--mint);
+    color: var(--teal)
+}
+
+    .modal-badge svg {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0
+    }
+
+.modal-card h2 {
+    margin: 0 0 var(--s2);
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--ink)
+}
+
+.modal-card p {
+    margin: 0 0 var(--s5);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+    color: var(--ink-soft)
+}
+
+.modal-card strong {
+    color: var(--ink);
+    font-weight: 600;
+    overflow-wrap: anywhere
+}
+
+    .modal-card strong:nth-of-type(2) {
+        white-space: nowrap;
+        overflow-wrap: normal
+    }
+
+.modal-card .btn-primary {
+    margin-top: 0
+}
+
+.modal-backdrop.is-closing {
+    opacity: 0;
+    transition: opacity .18s ease-in
+}
+
+@keyframes modal-fade {
+    from {
+        opacity: 0
+    }
+
+    to {
+        opacity: 1
+    }
+}
+
+@keyframes modal-pop {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.98)
+    }
+
+    to {
+        opacity: 1;
+        transform: none
+    }
+}
+
+@media (max-height:760px) {
+    .banner {
+        padding: 8px var(--s3);
+        margin-bottom: var(--s2)
     }
 }
