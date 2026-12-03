@@ -19,6 +19,6 @@ namespace ANQS.COMP019.Web.Models.Entities
 
         [Required]
         [MaxLength(20)]
-        public string AccountStatus { get; set; } = "ACTIVE";
+        public string AccountStatus { get; set; } = "PENDING";
     }
 }
