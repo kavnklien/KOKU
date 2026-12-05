@@ -22,5 +22,12 @@ namespace ANQS.COMP019.Web.Models.Entities
         [Required]
         [MaxLength(20)]
         public string AccountStatus { get; set; } = "ACTIVE";
+
+        [Required]
+        [MaxLength(20)]
+        public string EnrollmentStatus { get; set; } = "Regular";
+
+        [MaxLength(50)]
+        public string? OfficerPosition { get; set; }
     }
 }
