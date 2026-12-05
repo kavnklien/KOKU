@@ -1416,3 +1416,229 @@ a.btn-primary {
         margin-bottom: var(--s2)
     }
 }
+
+/* ---- Register: enrollment status, role type, subject pills, officer position ---- */
+.reg-card .group-label {
+    display: block;
+    font-weight: 600;
+    font-size: var(--fs-sm);
+    color: var(--ink)
+}
+
+/* segmented radio control (matches the 42px input height) */
+.reg-card .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    height: 42px;
+    padding: 3px;
+    border: 1.5px solid var(--field-border);
+    border-radius: var(--radius-field);
+    background: var(--white);
+    transition: border-color .2s
+}
+
+    .reg-card .seg:hover {
+        border-color: var(--teal)
+    }
+
+.reg-card .seg-opt {
+    position: relative;
+    display: block;
+    margin: 0;
+    font-weight: 500;
+    cursor: pointer
+}
+
+    .reg-card .seg-opt input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer
+    }
+
+    .reg-card .seg-opt span {
+        display: grid;
+        place-items: center;
+        height: 100%;
+        border-radius: 9px;
+        font-size: .85rem;
+        font-weight: 500;
+        color: var(--ink-soft);
+        white-space: nowrap;
+        transition: background .2s, color .2s
+    }
+
+    .reg-card .seg-opt input:hover:not(:checked) + span {
+        background: var(--mint);
+        color: var(--teal-deep)
+    }
+
+    .reg-card .seg-opt input:checked + span {
+        background: var(--teal-deep);
+        color: #fff;
+        font-weight: 600
+    }
+
+    .reg-card .seg-opt input:focus-visible + span {
+        outline: 3px solid var(--teal);
+        outline-offset: 2px
+    }
+
+/* smooth reveal for conditional sections (grid 0fr -> 1fr) */
+.reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-rows .3s var(--ease), opacity .25s ease, visibility 0s linear .3s
+}
+
+    .reveal.is-open {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        visibility: visible;
+        transition: grid-template-rows .3s var(--ease), opacity .25s ease .05s, visibility 0s
+    }
+
+.reveal-inner {
+    min-height: 0;
+    overflow: hidden;
+    margin: 0 -6px;
+    padding: 0 6px
+}
+
+.reveal .field {
+    padding-top: 4px /* room for focus rings inside the clipped area */
+}
+
+/* BSCS 2-5 subject pills: 4 columns x 2 rows */
+.pill-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s2)
+}
+
+.reg-card .pill {
+    position: relative;
+    display: block;
+    margin: 0;
+    font-weight: 500;
+    cursor: pointer
+}
+
+    .reg-card .pill input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer
+    }
+
+    .reg-card .pill span {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 var(--s2);
+        border: 1.5px solid var(--field-border);
+        border-radius: 10px;
+        background: var(--white);
+        color: var(--ink);
+        font-size: var(--fs-xs);
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background .2s, border-color .2s, color .2s
+    }
+
+    .reg-card .pill input:hover:not(:checked) + span {
+        border-color: var(--teal)
+    }
+
+    .reg-card .pill input:checked + span {
+        background: var(--mint);
+        border-color: var(--teal);
+        color: var(--teal-deep);
+        font-weight: 600
+    }
+
+        .reg-card .pill input:checked + span::before {
+            content: "\2713";
+            font-weight: 700;
+            line-height: 1
+        }
+
+    .reg-card .pill input:focus-visible + span {
+        outline: 3px solid var(--teal);
+        outline-offset: 2px
+    }
+
+.pill-grid[aria-invalid="true"] .pill span {
+    border-color: var(--danger)
+}
+
+/* officer position select (mirrors the text inputs) */
+.reg-card .control select {
+    width: 100%;
+    height: 42px;
+    padding: 0 40px 0 44px;
+    border: 1.5px solid var(--field-border);
+    border-radius: var(--radius-field);
+    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230D9488' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 16px;
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: .9rem;
+    font-weight: 400;
+    line-height: 1.2;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s
+}
+
+    .reg-card .control select:has(option[value=""]:checked) {
+        color: var(--placeholder)
+    }
+
+    .reg-card .control select option {
+        color: var(--ink)
+    }
+
+    .reg-card .control select:hover {
+        border-color: var(--teal)
+    }
+
+    .reg-card .control select:focus {
+        outline: none;
+        border-color: var(--teal);
+        box-shadow: var(--ring)
+    }
+
+    .reg-card .control select.is-valid {
+        border-color: var(--teal)
+    }
+
+    .reg-card .control select[aria-invalid="true"],
+    .reg-card .control select.input-validation-error {
+        border-color: var(--danger)
+    }
+
+        .reg-card .control select[aria-invalid="true"]:focus {
+            box-shadow: 0 0 0 4px rgba(180, 35, 24, .16)
+        }
+
+.control:focus-within select ~ .icon {
+    color: var(--teal)
+}
+
+@media (max-width: 640px) {
+    .pill-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}

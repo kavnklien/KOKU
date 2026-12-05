@@ -30,7 +30,7 @@ namespace ANQS.COMP019.Web.Controllers
         [HttpGet]
         public IActionResult Register()
         {
-            return View();
+            return View(new RegisterViewModel());
         }
 
         // POST: /Account/Register
