@@ -12,9 +12,9 @@ namespace ANQS.COMP019.Web.Models.Entities
         [Required]
         public string UserId { get; set; } = string.Empty;
 
-        [Required]
+
         [MaxLength(20)]
-        public string CourseCode { get; set; } = string.Empty;
+        public string? CourseCode { get; set; }
 
         [Required]
         [MaxLength(200)]
@@ -43,6 +43,6 @@ namespace ANQS.COMP019.Web.Models.Entities
         public ApplicationUser User { get; set; } = null!;
 
         [ForeignKey(nameof(CourseCode))]
-        public Subject Subject { get; set; } = null!;
+        public Subject? Subject { get; set; }
     }
 }

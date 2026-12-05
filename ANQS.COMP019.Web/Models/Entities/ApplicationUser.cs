@@ -17,6 +17,8 @@ namespace ANQS.COMP019.Web.Models.Entities
         [MaxLength(30)]
         public string StudentID { get; set; } = string.Empty;
 
+        public bool IsApproved { get; set; } = false;
+
         [Required]
         [MaxLength(20)]
         public string AccountStatus { get; set; } = "ACTIVE";
