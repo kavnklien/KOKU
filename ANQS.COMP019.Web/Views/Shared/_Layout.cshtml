@@ -1,87 +1,161 @@
+@using ANQS.COMP019.Web.Models
+@{
+    // Fall back to the least-privileged role if a controller forgot to set the shell.
+    var shell = ViewData["Shell"] as UserShell ?? UserShell.ForRole(UserRole.Student);
+    var active = ViewData["Active"] as string ?? "Dashboard";
+    var pageTitle = ViewData["Title"] as string ?? "Dashboard";
+    var today = DateTime.Now;
+
+    // Preview switcher: Debug builds AND a local host only. Never rendered in Release or on a deployed host.
+    var showRolePreview = false;
+#if DEBUG
+    var host = Context.Request.Host.Host;
+    showRolePreview = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1";
+#endif
+
+}
+@*
+    DEV ONLY: the PREVIEW switcher (?role=Admin|Officer|Student) below is compiled in for Debug builds on localhost
+    so we can demo all three views before Identity is wired. It is a UI helper, not security. In production,
+    authorization is enforced server-side by ASP.NET Core Identity role claims ([Authorize(Roles = "...")] on
+    controllers/actions and policy checks in handlers). Hiding a link never protects a page: the Roster
+    controller must carry [Authorize(Roles = "Admin,Officer")] itself.
+*@
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - KOKU</title>
-
-    @* Google Fonts: Plus Jakarta Sans *@
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/ANQS.COMP019.Web.styles.css" asp-append-version="true" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@pageTitle - KOKU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/koku-app.css" asp-append-version="true" />
 </head>
-<body>
-    <div class="app-wrapper">
+<body class="app">
+    <header class="topbar">
+        <button type="button" class="icon-btn" id="navToggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
 
-        @* ===== SIDEBAR ===== *@
-        <aside class="sidebar" id="appSidebar">
-            <div class="sidebar-brand">
-                <a class="brand-link" asp-area="" asp-controller="Home" asp-action="Index">
-                    <div class="brand-logo">K</div>
-                    <span class="brand-name">KOKU</span>
-                </a>
-            </div>
+        <a class="brand" href="/" aria-label="KOKU home">
+            <img src="~/images/koku-mascot.png" alt="" height="34" />
+            <span class="brand-name">KOKU</span>
+            <span class="brand-tag">BSCS 2-5</span>
+        </a>
 
-            <nav class="sidebar-nav" aria-label="Main navigation">
-                <p class="nav-section-label">Menu</p>
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">
-                            <span class="nav-label">Home</span>
-                        </a>
-                    </li>
-                    @* Placeholder items — features TBD *@
-                    <li class="nav-item">
-                        <span class="nav-link nav-link-disabled" aria-disabled="true">
-                            <span class="nav-label">Announcements</span>
-                        </span>
-                    </li>
-                    <li class="nav-item">
-                        <span class="nav-link nav-link-disabled" aria-disabled="true">
-                            <span class="nav-label">Schedules</span>
-                        </span>
-                    </li>
-                    <li class="nav-item">
-                        <span class="nav-link nav-link-disabled" aria-disabled="true">
-                            <span class="nav-label">Resources</span>
-                        </span>
-                    </li>
-                </ul>
-            </nav>
-
-            <div class="sidebar-footer">
-                <partial name="_LoginPartial" />
-            </div>
-        </aside>
-
-        @* ===== MAIN PANEL ===== *@
-        <div class="main-panel">
-            <header class="topbar">
-                <button class="sidebar-toggle" id="sidebarToggle"
-                        aria-label="Toggle navigation"
-                        aria-expanded="false"
-                        aria-controls="appSidebar">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </button>
-                <div class="topbar-title">@ViewData["Title"]</div>
-            </header>
-
-            <main class="content-area" role="main">
-                @RenderBody()
-            </main>
+        <div class="date-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+            <time datetime="@today.ToString("yyyy-MM-dd")">@today.ToString("dddd, MMMM d, yyyy")</time>
         </div>
 
-    </div>
+        <div class="topbar-spacer"></div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+        @if (showRolePreview)
+        {
+            <nav class="role-switch" aria-label="Preview role (development only)">
+                <span class="role-switch-label">Preview</span>
+                <a href="?role=Admin" class="@(shell.Role == UserRole.Admin ? "is-active" : "")" aria-current="@(shell.Role == UserRole.Admin ? "true" : null)">Admin</a>
+                <a href="?role=Officer" class="@(shell.Role == UserRole.Officer ? "is-active" : "")" aria-current="@(shell.Role == UserRole.Officer ? "true" : null)">Officer</a>
+                <a href="?role=Student" class="@(shell.Role == UserRole.Student ? "is-active" : "")" aria-current="@(shell.Role == UserRole.Student ? "true" : null)">Student</a>
+            </nav>
+        }
+
+        <button type="button" class="icon-btn bell" aria-label="Notifications, unread">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+            <span class="bell-dot" aria-hidden="true"></span>
+        </button>
+    </header>
+
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Primary">
+        <div class="profile">
+            <div class="avatar" aria-hidden="true">@shell.Initials</div>
+            <div class="profile-info">
+                <div class="profile-name">@shell.FullName</div>
+                <span class="role-pill role-@shell.RoleCss">@shell.RoleLabel</span>
+                <div class="profile-id">@shell.StudentNumber</div>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-heading">NAVIGATION</p>
+            <nav class="nav-list">
+                <a class="nav-item @(active == "Dashboard" ? "is-active" : "")" href="/" aria-current="@(active == "Dashboard" ? "page" : null)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></svg>
+                    <span>Dashboard</span>
+                </a>
+                <a class="nav-item @(active == "Announcements" ? "is-active" : "")" href="/Announcements" aria-current="@(active == "Announcements" ? "page" : null)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+                    <span>Announcements</span>
+                    <span class="nav-badge">@shell.AnnouncementBadge</span>
+                </a>
+                <a class="nav-item @(active == "Calendar" ? "is-active" : "")" href="/Calendar" aria-current="@(active == "Calendar" ? "page" : null)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></svg>
+                    <span>Calendar &amp; Tasks</span>
+                </a>
+                @* Section Roster: Admin and Officer only. Admin also sees the pending approvals badge. *@
+                @if (shell.Role != UserRole.Student)
+                {
+                    <a class="nav-item @(active == "Roster" ? "is-active" : "")" href="/Roster" aria-current="@(active == "Roster" ? "page" : null)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.4 3.2-5.2 6.5-5.2s5.7 1.8 6.5 5.2" /><path d="M16 5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.7.7 2.7 2.3 3 5.2" /></svg>
+                        <span>Section Roster</span>
+                        @if (shell.IsAdmin && shell.PendingApprovals > 0)
+                        {
+                            <span class="nav-badge nav-badge--alert" aria-label="@shell.PendingApprovals pending approvals">@shell.PendingApprovals</span>
+                        }
+                    </a>
+                }
+            </nav>
+        </div>
+
+        <div class="sidebar-foot">
+            <a class="nav-item" href="/Settings">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+                <span>Settings</span>
+            </a>
+            <a class="nav-item" asp-controller="Account" asp-action="Login">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+                <span>Log Out</span>
+            </a>
+        </div>
+    </aside>
+
+    <main class="content" id="main">
+        @RenderBody()
+    </main>
+
+    <script>
+            (() => {
+                const body = document.body;
+                const btn = document.getElementById('navToggle');
+                const scrim = document.getElementById('scrim');
+                const mq = window.matchMedia('(max-width: 900px)');
+                const KEY = 'koku.nav.collapsed';
+
+                try { if (localStorage.getItem(KEY) === '1') body.classList.add('nav-collapsed'); } catch (e) { }
+
+                function sync() {
+                    const open = mq.matches ? body.classList.contains('nav-open') : !body.classList.contains('nav-collapsed');
+                    if (btn) btn.setAttribute('aria-expanded', String(open));
+                }
+
+                if (btn) btn.addEventListener('click', () => {
+                    if (mq.matches) {
+                        body.classList.toggle('nav-open');
+                    } else {
+                        const collapsed = body.classList.toggle('nav-collapsed');
+                        try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch (e) { }
+                    }
+                    sync();
+                });
+                if (scrim) scrim.addEventListener('click', () => { body.classList.remove('nav-open'); sync(); });
+                document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { body.classList.remove('nav-open'); sync(); } });
+                mq.addEventListener('change', () => { body.classList.remove('nav-open'); sync(); });
+                sync();
+            })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

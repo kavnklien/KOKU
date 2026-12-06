@@ -1,40 +1,553 @@
+@model ANQS.COMP019.Web.Models.DashboardViewModel
 @{
-    ViewData["Title"] = "Welcome";
-    Layout = "~/Views/Shared/_LandingLayout.cshtml";
+    ViewData["Title"] = "Dashboard";
+    ViewData["Active"] = "Dashboard";
+    var shell = Model.Shell;
+    var doneInList = Model.DoneTaskCount;
+    var hasAnnouncements = Model.Announcements.Any();
+    var hasDeadlines = Model.Deadlines.Any();
+    var hasSchedule = Model.Schedule.Any();
+}
+@* Role-specific hero actions: Admin and Officer post content, Officers also add schedule/task items,
+   Students get the calendar and their deadlines. ?role= switching is a Debug/localhost-only preview helper
+   (see _Layout and HomeController); real authorization will come from Identity role claims. *@
+
+<div class="page">
+    @* ---------- Hero ---------- *@
+    <section class="hero-banner" aria-labelledby="heroTitle">
+        <div class="hero-main">
+            <span class="hero-badge">BSCS 2-5 SECTION HUB</span>
+            <h1 id="heroTitle">Welcome back, @shell.FirstName!</h1>
+            <p>Stay on top of BSCS 2-5 class announcements, upcoming deadlines, and daily schedules in one organized place.</p>
+            <div class="hero-actions">
+                @if (shell.CanManage)
+                {
+                    <a class="btn btn-light" href="/Announcements/Create">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Post Announcement
+                    </a>
+                    @if (shell.IsOfficer)
+                    {
+                        <a class="btn btn-ghost" href="/Calendar/Create">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            Add Schedule / Task
+                        </a>
+                    }
+                    <a class="btn btn-ghost" href="/Calendar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        View Calendar
+                    </a>
+                }
+                else
+                {
+                    <a class="btn btn-light" href="/Calendar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        View Calendar
+                    </a>
+                    <a class="btn btn-ghost" href="#deadlines">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+                        My Deadlines
+                    </a>
+                }
+            </div>
+        </div>
+
+        <aside class="focus-card" aria-label="Upcoming class">
+            <p class="focus-label"><span class="focus-dot" aria-hidden="true"></span>@Model.NextUp.Label</p>
+            <h2>@Model.NextUp.Title</h2>
+            <p class="focus-meta">@Model.NextUp.When · @Model.NextUp.Room</p>
+            <a class="focus-link" href="@Model.NextUp.DetailsUrl">Open Details
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </a>
+        </aside>
+    </section>
+
+    @* ---------- KPI row (each card is a link) ---------- *@
+    <section class="kpis" aria-label="Overview">
+        <a class="kpi" href="/Announcements">
+            <div class="kpi-body">
+                <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Section Bulletins</p>
+                <p class="kpi-value"><span id="kpiPinned">@Model.PinnedCount</span> Pinned <span class="sep" aria-hidden="true">·</span> <span id="kpiUrgent">@Model.UrgentCount</span> Urgent</p>
+                <p class="kpi-sub">Active BSCS 2-5 announcements</p>
+                <span class="kpi-cue">View all
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+            </div>
+            <div class="kpi-icon kpi-icon--mint" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+            </div>
+        </a>
+
+        <a class="kpi" href="/Calendar">
+            <div class="kpi-body">
+                <p class="kpi-label"><span class="dot dot--amber" aria-hidden="true"></span>Tasks &amp; Deadlines</p>
+                <p class="kpi-value"><span id="kpiPending">@Model.PendingTaskCount</span> Pending <span class="sep" aria-hidden="true">·</span> <span id="kpiDone">@Model.CompletedTaskCount</span> Completed</p>
+                <p class="kpi-sub">Synced with your enrolled subjects</p>
+                <span class="kpi-cue">Open tasks
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+            </div>
+            <div class="kpi-icon kpi-icon--amber" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+            </div>
+        </a>
+
+        @if (shell.IsAdmin)
+        {
+            <a class="kpi kpi--alert" href="/Roster?filter=pending">
+                <div class="kpi-body">
+                    <p class="kpi-label"><span class="dot dot--red" aria-hidden="true"></span>Pending Approvals</p>
+                    <p class="kpi-value">@shell.PendingApprovals Pending Approvals</p>
+                    <p class="kpi-sub">New BSCS 2-5 account requests</p>
+                    <span class="kpi-cue">Review
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
+                </div>
+                <div class="kpi-icon kpi-icon--red" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8" /><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3" /><path d="M19 8v6M16 11h6" /></svg>
+                </div>
+            </a>
+        }
+        else
+        {
+            @* Opens the enrollment modal when JS is available; falls back to /Settings otherwise. *@
+            <a class="kpi" id="enrollBtn" href="/Settings" aria-haspopup="dialog">
+                <div class="kpi-body">
+                    <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Enrollment Standing</p>
+                    <p class="kpi-value">@Model.EnrollmentStatus <span class="sep" aria-hidden="true">·</span> @Model.EnrolledSubjectCount/@Model.TotalSubjectCount Subjects</p>
+                    <p class="kpi-sub">BSCS 2-5 Enrollment Standing</p>
+                    <span class="kpi-cue">View details
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
+                </div>
+                <div class="kpi-icon kpi-icon--green" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6l-7-3z" /><path d="m9 12 2.2 2.2L15 10.5" /></svg>
+                </div>
+            </a>
+        }
+    </section>
+
+    @* ---------- Main grid ---------- *@
+    <div class="main-grid">
+        <section class="panel board" aria-labelledby="boardTitle">
+            <div class="panel-head board-head">
+                <h2 id="boardTitle">Section Announcements</h2>
+                @if (hasAnnouncements)
+                {
+                    <div class="search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-3.5-3.5" /></svg>
+                        <input type="search" id="annSearch" placeholder="Search announcements..." aria-label="Search announcements" autocomplete="off" />
+                    </div>
+                }
+            </div>
+
+            @if (hasAnnouncements)
+            {
+                <div class="filters" id="annFilters" role="group" aria-label="Filter by subject">
+                    <button type="button" class="chip is-active" data-filter="all" aria-pressed="true">All</button>
+                    @foreach (var code in Model.SubjectFilters)
+                    {
+                        <button type="button" class="chip" data-filter="@code" aria-pressed="false">@code</button>
+                    }
+                </div>
+
+                <div class="ann-grid" id="annGrid">
+                    @foreach (var a in Model.Announcements)
+                    {
+                        var fullText = string.IsNullOrWhiteSpace(a.FullText) ? a.Snippet : a.FullText;
+                        var postedLabel = string.IsNullOrWhiteSpace(a.PostedAt) ? a.PostedAgo : a.PostedAt;
+                        <article class="ann-card @(a.IsUrgent ? "is-urgent" : "")"
+                                 data-course="@a.CourseCode"
+                                 data-title="@a.Title"
+                                 data-full="@fullText"
+                                 data-author="@a.Author"
+                                 data-posted="@postedLabel"
+                                 data-attachment="@a.Attachment"
+                                 data-attachment-url="@a.AttachmentUrl"
+                                 data-pinned="@(a.IsPinned ? "true" : "false")"
+                                 data-urgent="@(a.IsUrgent ? "true" : "false")">
+                            <div class="ann-top">
+                                <span class="course-pill">@a.CourseCode</span>
+                                @if (a.IsPinned)
+                                {
+                                    <span class="badge badge--pinned">Pinned</span>
+                                }
+                                @if (a.IsUrgent)
+                                {
+                                    <span class="badge badge--urgent">Urgent</span>
+                                }
+                            </div>
+                            @* The title opens the detail modal for every role (Admin, Officer, Student). *@
+                            <h3><button type="button" class="ann-title-btn" data-action="view" aria-haspopup="dialog">@a.Title</button></h3>
+                            <p class="ann-snippet">@a.Snippet</p>
+                            <div class="ann-foot">
+                                <span class="ann-meta">@a.Author · @a.PostedAgo</span>
+                                @if (shell.CanManage)
+                                {
+                                    <span class="ann-actions">
+                                        <button type="button" data-action="pin" aria-label="Pin @a.Title">Pin</button>
+                                        <button type="button" data-action="edit" aria-label="Edit @a.Title">Edit</button>
+                                        <button type="button" class="danger" data-action="delete" aria-label="Delete @a.Title">Delete</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="ann-view" data-action="view" aria-haspopup="dialog" aria-label="View details: @a.Title">View details <span aria-hidden="true">→</span></button>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+                <p class="empty" id="annEmpty" hidden>No announcements match your search or filter.</p>
+            }
+            else
+            {
+                @* Day-1 empty state *@
+                <div class="empty-state">
+                    <div class="empty-badge" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+                    </div>
+                    <h3 class="empty-title">No announcements posted yet</h3>
+                    @if (shell.CanManage)
+                    {
+                        <p class="empty-text">Click '+ Post Announcement' above to share the first BSCS 2-5 update.</p>
+                        <a class="btn btn-solid" href="/Announcements/Create">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            Post Announcement
+                        </a>
+                    }
+                    else
+                    {
+                        <p class="empty-text">You're all caught up! New bulletins from your class officers will appear here.</p>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="side-stack">
+            <section class="panel" id="deadlines" aria-labelledby="deadlinesTitle">
+                <div class="panel-head panel-head--tight">
+                    <h2 id="deadlinesTitle">Upcoming Deadlines</h2>
+                    <a class="link-more" href="/Calendar">View all <span aria-hidden="true">→</span></a>
+                </div>
+
+                @if (hasDeadlines)
+                {
+                    <div class="panel-sub">
+                        <span>Personal progress checklist</span>
+                        <span class="count-pill" aria-live="polite"><span id="deadlineCount">@Model.PendingTaskCount</span> Pending<span id="deadlineDoneWrap" hidden="@(doneInList == 0)"> · <span id="deadlineDone">@doneInList</span> Done</span></span>
+                    </div>
+                    <ul class="deadlines">
+                        @foreach (var d in Model.Deadlines)
+                        {
+                            <li class="deadline @(d.IsDone ? "is-done" : "")">
+                                <label>
+                                    <input type="checkbox" class="deadline-check" checked="@d.IsDone" />
+                                    <span class="box" aria-hidden="true"></span>
+                                    <span class="deadline-text">
+                                        <span class="deadline-title">@d.Title</span>
+                                        <span class="deadline-tags">
+                                            <span class="course-pill">@d.CourseCode</span>
+                                            <span class="due due--@d.Tone">@d.DueLabel</span>
+                                            <span class="done-pill">Completed</span>
+                                        </span>
+                                        @* Exact date/time only, so the line never repeats the pill text. *@
+                                        @if (!string.IsNullOrWhiteSpace(d.DueDetail))
+                                        {
+                                            <span class="deadline-when">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                                                <span>@d.DueDetail</span>
+                                            </span>
+                                        }
+                                    </span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                    <p class="panel-note">Ticking an item only tracks your own progress. It doesn't submit your work.</p>
+                }
+                else
+                {
+                    <div class="empty-state empty-state--sm">
+                        <div class="empty-badge" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+                        </div>
+                        <h3 class="empty-title">No upcoming deadlines</h3>
+                        <p class="empty-text">Enjoy the breather! New tasks for your enrolled subjects will appear here.</p>
+                    </div>
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="scheduleTitle">
+                <div class="panel-head">
+                    <h2 id="scheduleTitle">Today's Class Schedule</h2>
+                </div>
+
+                @if (hasSchedule)
+                {
+                    <ul class="schedule">
+                        @foreach (var s in Model.Schedule)
+                        {
+                            <li class="slot">
+                                <div class="slot-time">@s.TimeSlot</div>
+                                <div class="slot-body">
+                                    <div class="slot-top">
+                                        <span class="course-pill">@s.CourseCode</span>
+                                        <span class="modality modality--@s.Modality.ToLowerInvariant()">@s.Modality</span>
+                                    </div>
+                                    <div class="slot-title">@s.Title</div>
+                                    <div class="slot-meta">@s.Room · @s.Instructor</div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="empty-state empty-state--sm">
+                        <div class="empty-badge" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        </div>
+                        <h3 class="empty-title">No classes scheduled today</h3>
+                        <p class="empty-text">Open <a class="link-more" href="/Calendar">View Calendar</a> to check your full weekly BSCS 2-5 timetable.</p>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+@* ---------- Announcement detail modal (all roles) ---------- *@
+<dialog class="modal" id="annModal" aria-labelledby="annModalTitle">
+    <div class="modal-card">
+        <div class="modal-head">
+            <div class="modal-tags" id="annModalTags"></div>
+            <button type="button" class="modal-close" data-close aria-label="Close announcement">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+        </div>
+        <h2 class="modal-title" id="annModalTitle"></h2>
+        <p class="modal-meta" id="annModalMeta"></p>
+        <div class="modal-body" id="annModalBody"></div>
+        <a class="attach" id="annModalAttach" href="#" hidden>
+            <span aria-hidden="true">📄</span>
+            <span id="annModalAttachName"></span>
+        </a>
+        <div class="modal-foot">
+            <button type="button" class="mbtn mbtn--primary" data-close>Close</button>
+        </div>
+    </div>
+</dialog>
+
+@if (shell.CanManage)
+{
+    @* ---------- Delete confirmation (Admin / Officer) ---------- *@
+    <dialog class="modal modal--sm" id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <div class="modal-card">
+            <div class="modal-icon modal-icon--danger" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A.5.5 0 0 1 9.5 4h5a.5.5 0 0 1 .5.5V7" /></svg>
+            </div>
+            <h2 class="modal-title modal-title--center" id="confirmTitle">Delete this announcement?</h2>
+            <p class="modal-text" id="confirmText"></p>
+            <div class="modal-foot modal-foot--split">
+                <button type="button" class="mbtn mbtn--ghost" data-close>Cancel</button>
+                <button type="button" class="mbtn mbtn--danger" id="confirmDelete">Delete</button>
+            </div>
+        </div>
+    </dialog>
 }
 
-<div class="landing-wrapper">
-    <section class="landing-card" aria-labelledby="welcomeTitle">
-        <div class="landing-copy">
-            <div class="landing-brand">
-                <span class="landing-logo" aria-hidden="true">K</span>
-                <span class="landing-logo-text">KOKU</span>
+@if (!shell.IsAdmin)
+{
+    @* ---------- Enrollment standing modal (Officer / Student) ---------- *@
+    <dialog class="modal modal--sm" id="enrollModal" aria-labelledby="enrollTitle">
+        <div class="modal-card">
+            <div class="modal-head">
+                <span class="status-pill">@Model.EnrollmentStatus · @Model.EnrolledSubjectCount/@Model.TotalSubjectCount Subjects</span>
+                <button type="button" class="modal-close" data-close aria-label="Close enrollment details">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
             </div>
-
-            <p class="landing-eyebrow">A calmer space for class updates</p>
-            <h1 class="landing-title" id="welcomeTitle">Your class,<br />all in one place.</h1>
-
-            <p class="landing-subtitle">
-                Keep announcements, schedules, and learning resources easy to find&mdash;without
-                digging through group chats.
-            </p>
-
-            <div class="landing-actions">
-                <a asp-area="Identity" asp-page="/Account/Login"
-                   class="btn btn-primary landing-btn">
-                    Log in
-                </a>
-                <a asp-area="Identity" asp-page="/Account/Register"
-                   class="btn btn-outline-teal landing-btn">
-                    Register
-                </a>
+            <h2 class="modal-title" id="enrollTitle">Your BSCS 2-5 enrollment</h2>
+            <p class="modal-meta">You are enrolled in these subjects. Announcements and deadlines are filtered to match.</p>
+            <ul class="subject-list">
+                @foreach (var code in Model.EnrolledSubjects)
+                {
+                    <li>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                        <span>@code</span>
+                    </li>
+                }
+            </ul>
+            <p class="modal-text modal-text--small">Need a change? Ask the Class President to update your enrollment.</p>
+            <div class="modal-foot">
+                <button type="button" class="mbtn mbtn--primary" data-close>Close</button>
             </div>
         </div>
+    </dialog>
+}
 
-        <div class="landing-art">
-            <img src="~/images/koku-logo.png"
-                 alt="KOKU class mascot"
-                 class="landing-mascot" />
-        </div>
-    </section>
-</div>
+@section Scripts {
+    <script>
+        (() => {
+            const $ = id => document.getElementById(id);
+            const openDialog = d => { if (d && typeof d.showModal === 'function' && !d.open) d.showModal(); };
+
+            // ---- Dialogs: close buttons + backdrop click (Esc is native) ----
+            document.querySelectorAll('dialog.modal').forEach(d => {
+                d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+                d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
+            });
+
+            // ---- Announcement filter + search (absent on the Day-1 empty state) ----
+            const grid = $('annGrid');
+            const search = $('annSearch');
+            const filters = $('annFilters');
+            const empty = $('annEmpty');
+            const getCards = () => grid ? Array.from(grid.querySelectorAll('.ann-card')) : [];
+            let course = 'all';
+
+            function apply() {
+                const q = search ? search.value.trim().toLowerCase() : '';
+                let shown = 0;
+                getCards().forEach(card => {
+                    const okCourse = course === 'all' || card.dataset.course === course;
+                    const hay = ((card.textContent || '') + ' ' + (card.dataset.full || '')).toLowerCase();
+                    card.hidden = !(okCourse && (!q || hay.includes(q)));
+                    if (!card.hidden) shown++;
+                });
+                if (empty) empty.hidden = shown > 0;
+            }
+
+            if (grid && filters) {
+                const chips = Array.from(filters.querySelectorAll('.chip'));
+                chips.forEach(chip => chip.addEventListener('click', () => {
+                    course = chip.dataset.filter || 'all';
+                    chips.forEach(c => {
+                        const on = c === chip;
+                        c.classList.toggle('is-active', on);
+                        c.setAttribute('aria-pressed', String(on));
+                    });
+                    apply();
+                }));
+                if (search) search.addEventListener('input', apply);
+                apply();
+            }
+
+            // ---- Announcement detail modal ----
+            function addTag(parent, cls, text) {
+                const s = document.createElement('span');
+                s.className = cls;
+                s.textContent = text;
+                parent.appendChild(s);
+            }
+
+            const attach = $('annModalAttach');
+            if (attach) attach.addEventListener('click', ev => {
+                // Sample attachment: no real file yet, so a "#" link must not jump the page.
+                if (attach.getAttribute('href') === '#') ev.preventDefault();
+            });
+
+            function showDetails(card) {
+                const ds = card.dataset;
+                $('annModalTitle').textContent = ds.title || '';
+                const tags = $('annModalTags');
+                tags.replaceChildren();
+                addTag(tags, 'course-pill', ds.course || '');
+                if (ds.pinned === 'true') addTag(tags, 'badge badge--pinned', 'Pinned');
+                if (ds.urgent === 'true') addTag(tags, 'badge badge--urgent', 'Urgent');
+                $('annModalMeta').textContent = (ds.author || '') + ' · ' + (ds.posted || '');
+                $('annModalBody').textContent = ds.full || '';
+                if (attach) {
+                    if (ds.attachment) {
+                        $('annModalAttachName').textContent = ds.attachment;
+                        attach.setAttribute('href', ds.attachmentUrl || '#');
+                        attach.setAttribute('aria-label', 'Attachment: ' + ds.attachment);
+                        attach.hidden = false;
+                    } else {
+                        attach.hidden = true;
+                    }
+                }
+                openDialog($('annModal'));
+            }
+
+            // ---- Delete confirmation (Admin / Officer only; mock = removes the card client-side) ----
+            const confirmModal = $('confirmModal');
+            let pendingCard = null;
+
+            function refreshBulletinStats() {
+                const cards = getCards();
+                const pinned = $('kpiPinned'), urgent = $('kpiUrgent');
+                if (pinned) pinned.textContent = String(cards.filter(c => c.dataset.pinned === 'true').length);
+                if (urgent) urgent.textContent = String(cards.filter(c => c.dataset.urgent === 'true').length);
+            }
+
+            if (grid) {
+                grid.addEventListener('click', ev => {
+                    const target = ev.target instanceof Element ? ev.target.closest('[data-action]') : null;
+                    if (!target) return;
+                    const card = target.closest('.ann-card');
+                    if (!card) return;
+                    const action = target.getAttribute('data-action');
+                    if (action === 'view') {
+                        showDetails(card);
+                    } else if (action === 'delete' && confirmModal) {
+                        pendingCard = card;
+                        const text = $('confirmText');
+                        if (text) text.textContent = '\u201C' + (card.dataset.title || 'This announcement') + '\u201D will be removed for everyone in BSCS 2-5. This can\u2019t be undone.';
+                        openDialog(confirmModal);
+                    }
+                });
+            }
+
+            const confirmBtn = $('confirmDelete');
+            if (confirmBtn && confirmModal) {
+                confirmBtn.addEventListener('click', () => {
+                    if (pendingCard) {
+                        pendingCard.remove();
+                        pendingCard = null;
+                        refreshBulletinStats();
+                        apply();
+                    }
+                    confirmModal.close();
+                    if (search) search.focus();
+                });
+                confirmModal.addEventListener('close', () => { pendingCard = null; });
+            }
+
+            // ---- Enrollment standing modal ----
+            const enrollBtn = $('enrollBtn');
+            const enrollModal = $('enrollModal');
+            if (enrollBtn && enrollModal) {
+                enrollBtn.addEventListener('click', ev => {
+                    ev.preventDefault();
+                    openDialog(enrollModal);
+                });
+            }
+
+            // ---- Deadlines checklist (personal progress only; absent on the empty state) ----
+            const checks = Array.from(document.querySelectorAll('.deadline-check'));
+            const pendingEls = ['kpiPending', 'deadlineCount'].map($);
+            const doneEl = $('kpiDone');
+            const doneWrap = $('deadlineDoneWrap');
+            const doneCount = $('deadlineDone');
+            const baseDone = doneEl ? (parseInt(doneEl.textContent || '0', 10) || 0) - checks.filter(c => c.checked).length : 0;
+
+            function updateCounts() {
+                const done = checks.filter(c => c.checked).length;
+                const pending = checks.length - done;
+                pendingEls.forEach(el => { if (el) el.textContent = String(pending); });
+                if (doneEl) doneEl.textContent = String(baseDone + done);
+                if (doneCount) doneCount.textContent = String(done);
+                if (doneWrap) doneWrap.hidden = done === 0;
+            }
+
+            checks.forEach(c => c.addEventListener('change', () => {
+                const li = c.closest('.deadline');
+                if (li) li.classList.toggle('is-done', c.checked);
+                updateCounts();
+            }));
+            updateCounts();
+        })();
+    </script>
+}
