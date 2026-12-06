@@ -2,6 +2,7 @@
 @{
     Layout = null;
     ViewData["Title"] = "Create an account";
+    var isIrregular = Model?.EnrollmentStatus == ANQS.COMP019.Web.Models.RegisterViewModel.Irregular;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -64,6 +65,41 @@
                         <span asp-validation-for="StudentNumber" id="StudentNumber-error" class="error" aria-live="polite"></span>
                     </div>
 
+                    @* ---- Enrollment status (full width) ---- *@
+                    <div class="field">
+                        <div class="label-row"><span class="group-label" id="enrollLabel">Enrollment Status <span class="req" aria-hidden="true">*</span></span></div>
+                        <div class="seg" role="radiogroup" aria-labelledby="enrollLabel">
+                            <label class="seg-opt">
+                                <input type="radio" name="EnrollmentStatus" id="EnrollmentStatus-regular" value="Regular" checked="@(!isIrregular)" />
+                                <span>Regular</span>
+                            </label>
+                            <label class="seg-opt">
+                                <input type="radio" name="EnrollmentStatus" id="EnrollmentStatus-irregular" value="Irregular" checked="@isIrregular" />
+                                <span>Irregular</span>
+                            </label>
+                        </div>
+                        <span asp-validation-for="EnrollmentStatus" id="EnrollmentStatus-error" class="error" aria-live="polite"></span>
+                    </div>
+
+                    @* ---- Subject checklist (Irregular only; hidden by default) ---- *@
+                    <div class="subjects" id="subjectsReveal" hidden="@(!isIrregular)">
+                        <div class="field">
+                            <div class="label-row">
+                                <span class="group-label" id="subjectsLabel">Select your enrolled BSCS 2-5 subjects <span class="req" aria-hidden="true">*</span></span>
+                                <span id="subjCount" class="crit-count" aria-live="polite">0/8</span>
+                            </div>
+                            <div class="pill-grid" id="subjectGrid" role="group" aria-labelledby="subjectsLabel" aria-describedby="SelectedSubjects-error">
+                                @foreach (var code in ANQS.COMP019.Web.Models.RegisterViewModel.AllSubjects)
+                                {
+                                    <label class="pill">
+                                        <input type="checkbox" name="SelectedSubjects" value="@code" checked="@(Model.SelectedSubjects?.Contains(code) == true)" />
+                                        <span>@code</span>
+                                    </label>
+                                }
+                            </div>
+                            <span asp-validation-for="SelectedSubjects" id="SelectedSubjects-error" class="error" aria-live="polite"></span>
+                        </div>
+                    </div>
                     <div class="reg-row">
                         <div class="field">
                             <div class="label-row"><label asp-for="Password">Password <span class="req" aria-hidden="true">*</span></label></div>
@@ -171,6 +207,28 @@
                     return m;
                 }
 
+                // ---- Enrollment status (conditional subject checklist) ----
+                const subjectsBox = $('subjectsReveal');
+                const subjGrid = $('subjectGrid'), subjErr = $('SelectedSubjects-error'), subjCount = $('subjCount');
+                const subjBoxes = [...form.querySelectorAll('input[name="SelectedSubjects"]')];
+                const isIrregular = () => form.querySelector('input[name="EnrollmentStatus"]:checked')?.value === 'Irregular';
+
+                function setReveal(box, open) {      // [hidden] = display:none; disabled keeps hidden checkboxes out of the POST
+                    box.hidden = !open;
+                    box.querySelectorAll('input').forEach(i => { i.disabled = !open; });
+                }
+                function markSubjects(error) {
+                    subjErr.textContent = error || '';
+                    if (error) subjGrid.setAttribute('aria-invalid', 'true'); else subjGrid.removeAttribute('aria-invalid');
+                }
+                const subjectsProblem = () => isIrregular() && !subjBoxes.some(b => b.checked) ? 'Select at least one enrolled subject.' : '';
+                function updateSubjCount() { subjCount.textContent = subjBoxes.filter(b => b.checked).length + '/' + subjBoxes.length; }
+                function syncConditional() {
+                    const irregular = isIrregular();
+                    setReveal(subjectsBox, irregular);
+                    if (!irregular) markSubjects('');
+                }
+
                 const errEl = i => form.querySelector('[data-valmsg-for="' + i.id + '"]');
                 function mark(i, error) {            // error text, or '' = clear, null = neutral
                     errEl(i).textContent = error || '';
@@ -198,6 +256,7 @@
 
                 // inputs the server already flagged (Razor adds input-validation-error)
                 [fn, ln, sn, pw, cpw, terms].forEach(i => { if (i.classList.contains('input-validation-error')) i.setAttribute('aria-invalid', 'true'); });
+                if (subjErr.textContent.trim()) subjGrid.setAttribute('aria-invalid', 'true');
 
                 // show / hide: each toggle controls only its own field
                 document.querySelectorAll('[data-toggle]').forEach(t => {
@@ -256,16 +315,33 @@
                 });
                 terms.addEventListener('change', () => { if (terms.checked) mark(terms, ''); });
 
+                // enrollment status / subjects
+                form.querySelectorAll('input[name="EnrollmentStatus"]').forEach(r => r.addEventListener('change', syncConditional));
+                subjBoxes.forEach(b => b.addEventListener('change', () => {
+                    updateSubjCount();
+                    if (subjGrid.hasAttribute('aria-invalid') && !subjectsProblem()) markSubjects('');
+                }));
+                syncConditional();     // also restores the right state after a server round-trip or the Back button
+                updateSubjCount();
+
                 form.addEventListener('submit', e => {
                     if (btn.disabled) { e.preventDefault(); return; }
-                    let firstBad = null;
+                    const bad = [];
                     [fn, ln, sn, pw, cpw].forEach(i => {
                         const p = problem(i);
                         p ? mark(i, p) : markValid(i);
-                        if (p && !firstBad) firstBad = i;
+                        if (p) bad.push(i);
                     });
-                    if (!terms.checked) { mark(terms, 'Please confirm that you are enrolled in BSCS 2-5.'); if (!firstBad) firstBad = terms; }
-                    if (firstBad) { e.preventDefault(); firstBad.focus(); return; }
+                    const sp = subjectsProblem();
+                    markSubjects(sp);
+                    if (sp) bad.push(subjBoxes[0]);
+                    if (!terms.checked) { mark(terms, 'Please confirm that you are enrolled in BSCS 2-5.'); bad.push(terms); }
+                    if (bad.length) {
+                        e.preventDefault();
+                        bad.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+                        bad[0].focus();
+                        return;
+                    }
                     setLoading(true);
                 });
 

@@ -78,15 +78,9 @@ namespace ANQS.COMP019.Web.Controllers
 
         // GET: /Account/Register
         [HttpGet]
-        [AllowAnonymous]
         public IActionResult Register()
         {
-            if (User.Identity?.IsAuthenticated == true)
-            {
-                return RedirectToAction("Index", "Home");
-            }
-
-            return View();
+            return View(new RegisterViewModel());
         }
 
         // POST: /Account/Register
