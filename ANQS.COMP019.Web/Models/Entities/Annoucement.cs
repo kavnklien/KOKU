@@ -12,7 +12,6 @@ namespace ANQS.COMP019.Web.Models.Entities
         [Required]
         public string UserId { get; set; } = string.Empty;
 
-
         [MaxLength(20)]
         public string? CourseCode { get; set; }
 

@@ -1,4 +1,3 @@
-﻿
 using ANQS.COMP019.Web.Models.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,61 +8,59 @@ namespace ANQS.COMP019.Web.Data
         DbContextOptions<ApplicationDbContext> options)
         : IdentityDbContext<ApplicationUser>(options)
     {
-        public DbSet<Subject> Subjects { get; set; }
+        public DbSet<Subject> Subjects => Set<Subject>();
 
-        public DbSet<StudentSubject> StudentSubjects { get; set; }
+        public DbSet<StudentSubject> StudentSubjects => Set<StudentSubject>();
 
-        public DbSet<Announcement> Announcements { get; set; }
+        public DbSet<Announcement> Announcements => Set<Announcement>();
 
-        public DbSet<Calendar> Calendars { get; set; }
+        public DbSet<Calendar> Calendars => Set<Calendar>();
 
-        public DbSet<ToDo> ToDos { get; set; }
-
+        public DbSet<ToDo> ToDos => Set<ToDo>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
 
-            // Prevent duplicate student numbers
+            // Prevent duplicate student IDs.
             builder.Entity<ApplicationUser>()
                 .HasIndex(u => u.StudentID)
                 .IsUnique();
 
-            // Prevent duplicate subject enrollment
+            // Prevent duplicate enrollment in the same subject.
             builder.Entity<StudentSubject>()
                 .HasIndex(s => new { s.UserId, s.CourseCode })
                 .IsUnique();
 
-            // Prevent duplicate calendar-based tasks for each student
+            // Allow only one task per student for each calendar entry.
+            // Standalone tasks with a null CalendarID are excluded.
             builder.Entity<ToDo>()
                 .HasIndex(t => new { t.UserId, t.CalendarID })
                 .IsUnique()
                 .HasFilter("[CalendarID] IS NOT NULL");
 
-
-            // Configure student enrollment relationship
+            // Student enrollment: required user relationship.
             builder.Entity<StudentSubject>()
                 .HasOne(s => s.User)
                 .WithMany()
                 .HasForeignKey(s => s.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            // Configure subject enrollment relationship
+            // Student enrollment: required subject relationship.
             builder.Entity<StudentSubject>()
                 .HasOne(s => s.Subject)
                 .WithMany()
                 .HasForeignKey(s => s.CourseCode)
                 .OnDelete(DeleteBehavior.NoAction);
 
-
-            // Configure announcement author relationship
+            // Announcement: required author relationship.
             builder.Entity<Announcement>()
                 .HasOne(a => a.User)
                 .WithMany()
                 .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            // Configure optional announcement subject relationship
+            // Announcement: optional subject relationship.
             builder.Entity<Announcement>()
                 .HasOne(a => a.Subject)
                 .WithMany()
@@ -71,15 +68,14 @@ namespace ANQS.COMP019.Web.Data
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
-
-            // Configure calendar creator relationship
+            // Calendar: required creator relationship.
             builder.Entity<Calendar>()
                 .HasOne(c => c.User)
                 .WithMany()
                 .HasForeignKey(c => c.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            // Configure optional calendar subject relationship
+            // Calendar: optional subject relationship.
             builder.Entity<Calendar>()
                 .HasOne(c => c.Subject)
                 .WithMany()
@@ -87,16 +83,16 @@ namespace ANQS.COMP019.Web.Data
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
-
-            // Configure ToDo student relationship
+            // ToDo: required student relationship.
             builder.Entity<ToDo>()
                 .HasOne(t => t.User)
                 .WithMany()
                 .HasForeignKey(t => t.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            // Configure optional ToDo calendar relationship
-            // Protect associated student task history
+            // ToDo: optional calendar relationship.
+            // Prevent EF from automatically deleting tasks or clearing
+            // their CalendarID when a calendar entry is deleted.
             builder.Entity<ToDo>()
                 .HasOne(t => t.Calendar)
                 .WithMany()
@@ -104,14 +100,13 @@ namespace ANQS.COMP019.Web.Data
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.ClientNoAction);
 
-
-            // Store announcement urgency as a string
+            // Store announcement urgency as a string.
             builder.Entity<Announcement>()
                 .Property(a => a.UrgencyLevel)
                 .HasConversion<string>()
                 .HasMaxLength(20);
 
-            // Store ToDo status as a string
+            // Store task status as a string.
             builder.Entity<ToDo>()
                 .Property(t => t.Status)
                 .HasConversion<string>()

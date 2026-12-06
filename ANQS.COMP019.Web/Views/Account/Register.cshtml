@@ -1,0 +1,352 @@
+﻿@model ANQS.COMP019.Web.Models.RegisterViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Create an account";
+    var isIrregular = Model?.EnrollmentStatus == ANQS.COMP019.Web.Models.RegisterViewModel.Irregular;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - KOKU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/koku-auth.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="reg-page">
+        <header class="reg-header">
+            <a class="reg-brand" href="/" aria-label="KOKU home">
+                <img src="~/images/koku-mascot.png" alt="" height="36" />
+                <span>
+                    <span class="reg-brand-name">KOKU</span>
+                    <span class="reg-brand-sub">CLASS BULLETIN &amp; HUB</span>
+                </span>
+            </a>
+        </header>
+
+        <main class="reg-main">
+            <section class="reg-card" aria-labelledby="registerTitle">
+                <div class="reg-badge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8" /><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3" /><path d="M19 8v6M16 11h6" /></svg></div>
+                <h1 id="registerTitle">Create your account</h1>
+                <p class="lead">Join BSCS 2-5 on KOKU to access class announcements, schedules, resources, and academic tasks.</p>
+
+                <form asp-action="Register" method="post" id="registerForm" novalidate>
+                    <div asp-validation-summary="ModelOnly" id="formAlert" role="alert"></div>
+                    <p class="req-note"><span class="req" aria-hidden="true">*</span> Required fields</p>
+
+                    <div class="reg-row">
+                        <div class="field">
+                            <div class="label-row"><label asp-for="FirstName">First Name <span class="req" aria-hidden="true">*</span></label></div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.9-3.6 3.8-5.5 7.5-5.5s6.6 1.9 7.5 5.5" /></svg>
+                                <input asp-for="FirstName" aria-required="true" placeholder="Juan" autocomplete="given-name" autofocus aria-describedby="FirstName-error" />
+                            </div>
+                            <span asp-validation-for="FirstName" id="FirstName-error" class="error" aria-live="polite"></span>
+                        </div>
+                        <div class="field">
+                            <div class="label-row"><label asp-for="LastName">Last Name <span class="req" aria-hidden="true">*</span></label></div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.9-3.6 3.8-5.5 7.5-5.5s6.6 1.9 7.5 5.5" /></svg>
+                                <input asp-for="LastName" aria-required="true" placeholder="Dela Cruz" autocomplete="family-name" aria-describedby="LastName-error" />
+                            </div>
+                            <span asp-validation-for="LastName" id="LastName-error" class="error" aria-live="polite"></span>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label-row"><label asp-for="StudentNumber">Student Number <span class="req" aria-hidden="true">*</span></label></div>
+                        <div class="control">
+                            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8.5" cy="11" r="2" /><path d="M5.5 16c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3M14.5 10h4M14.5 14h3" /></svg>
+                            <input asp-for="StudentNumber" aria-required="true" placeholder="e.g. 0000-00000-MN-0" autocomplete="username" maxlength="15" autocapitalize="characters" spellcheck="false" aria-describedby="StudentNumber-error" />
+                        </div>
+                        <span asp-validation-for="StudentNumber" id="StudentNumber-error" class="error" aria-live="polite"></span>
+                    </div>
+
+                    @* ---- Enrollment status (full width) ---- *@
+                    <div class="field">
+                        <div class="label-row"><span class="group-label" id="enrollLabel">Enrollment Status <span class="req" aria-hidden="true">*</span></span></div>
+                        <div class="seg" role="radiogroup" aria-labelledby="enrollLabel">
+                            <label class="seg-opt">
+                                <input type="radio" name="EnrollmentStatus" id="EnrollmentStatus-regular" value="Regular" checked="@(!isIrregular)" />
+                                <span>Regular</span>
+                            </label>
+                            <label class="seg-opt">
+                                <input type="radio" name="EnrollmentStatus" id="EnrollmentStatus-irregular" value="Irregular" checked="@isIrregular" />
+                                <span>Irregular</span>
+                            </label>
+                        </div>
+                        <span asp-validation-for="EnrollmentStatus" id="EnrollmentStatus-error" class="error" aria-live="polite"></span>
+                    </div>
+
+                    @* ---- Subject checklist (Irregular only; hidden by default) ---- *@
+                    <div class="subjects" id="subjectsReveal" hidden="@(!isIrregular)">
+                        <div class="field">
+                            <div class="label-row">
+                                <span class="group-label" id="subjectsLabel">Select your enrolled BSCS 2-5 subjects <span class="req" aria-hidden="true">*</span></span>
+                                <span id="subjCount" class="crit-count" aria-live="polite">0/8</span>
+                            </div>
+                            <div class="pill-grid" id="subjectGrid" role="group" aria-labelledby="subjectsLabel" aria-describedby="SelectedSubjects-error">
+                                @foreach (var code in ANQS.COMP019.Web.Models.RegisterViewModel.AllSubjects)
+                                {
+                                    <label class="pill">
+                                        <input type="checkbox" name="SelectedSubjects" value="@code" checked="@(Model?.SelectedSubjects?.Contains(code) == true)" />
+                                        <span>@code</span>
+                                    </label>
+                                }
+                            </div>
+                            <span asp-validation-for="SelectedSubjects" id="SelectedSubjects-error" class="error" aria-live="polite"></span>
+                        </div>
+                    </div>
+                    <div class="reg-row">
+                        <div class="field">
+                            <div class="label-row"><label asp-for="Password">Password <span class="req" aria-hidden="true">*</span></label></div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+                                <input asp-for="Password" aria-required="true" placeholder="Min. 8 chars" autocomplete="new-password" value="" aria-describedby="Password-error" />
+                                <button type="button" class="toggle" data-toggle="Password" aria-controls="Password" aria-pressed="false" aria-label="Show password">Show</button>
+                            </div>
+                            <span asp-validation-for="Password" id="Password-error" class="error" aria-live="polite"></span>
+                        </div>
+                        <div class="field">
+                            <div class="label-row"><label asp-for="ConfirmPassword">Confirm Password <span class="req" aria-hidden="true">*</span></label></div>
+                            <div class="control">
+                                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><path d="M9.5 15.5l1.7 1.7 3.3-3.4" /></svg>
+                                <input asp-for="ConfirmPassword" aria-required="true" placeholder="Repeat password" autocomplete="new-password" value="" aria-describedby="ConfirmPassword-error" />
+                                <button type="button" class="toggle" data-toggle="ConfirmPassword" aria-controls="ConfirmPassword" aria-pressed="false" aria-label="Show confirm password">Show</button>
+                            </div>
+                            <span asp-validation-for="ConfirmPassword" id="ConfirmPassword-error" class="error" aria-live="polite"></span>
+                        </div>
+                    </div>
+
+                    <div class="criteria" id="criteria" role="group" aria-labelledby="critTitle">
+                        <div class="criteria-head">
+                            <span id="critTitle">Password Requirements</span>
+                            <span id="critCount" class="crit-count" aria-live="polite">0/5</span>
+                        </div>
+                        <ul class="crit-list">
+                            <li data-rule="len">
+                                <svg class="no" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                                <svg class="ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.2 12.3l2.6 2.6 5-5.3" /></svg>
+                                <span>8+ characters</span><span class="sr-only status"> (not met)</span>
+                            </li>
+                            <li data-rule="upper">
+                                <svg class="no" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                                <svg class="ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.2 12.3l2.6 2.6 5-5.3" /></svg>
+                                <span>Uppercase (A–Z)</span><span class="sr-only status"> (not met)</span>
+                            </li>
+                            <li data-rule="lower">
+                                <svg class="no" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                                <svg class="ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.2 12.3l2.6 2.6 5-5.3" /></svg>
+                                <span>Lowercase (a–z)</span><span class="sr-only status"> (not met)</span>
+                            </li>
+                            <li data-rule="symbol">
+                                <svg class="no" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                                <svg class="ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.2 12.3l2.6 2.6 5-5.3" /></svg>
+                                <span>Number or symbol</span><span class="sr-only status"> (not met)</span>
+                            </li>
+                            <li data-rule="match">
+                                <svg class="no" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                                <svg class="ok" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.2 12.3l2.6 2.6 5-5.3" /></svg>
+                                <span>Passwords match</span><span class="sr-only status"> (not met)</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="field">
+                        <div class="reg-terms">
+                            <input asp-for="AcceptTerms" aria-required="true" aria-describedby="AcceptTerms-error" />
+                            <label asp-for="AcceptTerms">I confirm that I am currently enrolled in BSCS 2-5. <span class="req" aria-hidden="true">*</span></label>
+                        </div>
+                        <span asp-validation-for="AcceptTerms" id="AcceptTerms-error" class="error" aria-live="polite"></span>
+                        <p class="notice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg><span>Your account will remain pending until approved by the Class President.</span></p>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="submitBtn">
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span class="btn-label">Create Account</span>
+                    </button>
+                </form>
+
+                <p class="foot">Already have an account? <a class="link" asp-controller="Account" asp-action="Login">Log in here</a></p>
+            </section>
+        </main>
+
+        <footer class="reg-footer">
+            <span>&copy; 2026 KOKU. Built for BSCS 2-5, PUP.</span>
+        </footer>
+    </div>
+    <script>
+            (() => {
+                const $ = id => document.getElementById(id);
+                const form = $('registerForm'), btn = $('submitBtn'), label = btn.querySelector('.btn-label');
+                const [fn, ln, sn, pw, cpw] = ['FirstName', 'LastName', 'StudentNumber', 'Password', 'ConfirmPassword'].map($);
+                const terms = $('AcceptTerms');
+                const required = {
+                    FirstName: 'Enter your first name.', LastName: 'Enter your last name.',
+                    StudentNumber: 'Enter your Student Number.', Password: 'Enter a password.', ConfirmPassword: 'Confirm your password.'
+                };
+                const SN_FORMAT = /^\d{4}-\d{5}-[A-Z]{2}-\d$/;
+
+                // Same rules as RegisterViewModel's [PasswordRules]
+                const rules = {
+                    len: v => v.length >= 8,
+                    upper: v => /[A-Z]/.test(v),
+                    lower: v => /[a-z]/.test(v),
+                    symbol: v => /[^A-Za-z]/.test(v),
+                    match: (v, c) => c.length > 0 && v === c
+                };
+                function missingPasswordParts(v) {
+                    const m = [];
+                    if (!rules.len(v)) m.push('at least 8 characters');
+                    if (!rules.upper(v)) m.push('an uppercase letter');
+                    if (!rules.lower(v)) m.push('a lowercase letter');
+                    if (!rules.symbol(v)) m.push('a number or symbol');
+                    return m;
+                }
+
+                // ---- Enrollment status (conditional subject checklist) ----
+                const subjectsBox = $('subjectsReveal');
+                const subjGrid = $('subjectGrid'), subjErr = $('SelectedSubjects-error'), subjCount = $('subjCount');
+                const subjBoxes = [...form.querySelectorAll('input[name="SelectedSubjects"]')];
+                const isIrregular = () => form.querySelector('input[name="EnrollmentStatus"]:checked')?.value === 'Irregular';
+
+                function setReveal(box, open) {      // [hidden] = display:none; disabled keeps hidden checkboxes out of the POST
+                    box.hidden = !open;
+                    box.querySelectorAll('input').forEach(i => { i.disabled = !open; });
+                }
+                function markSubjects(error) {
+                    subjErr.textContent = error || '';
+                    if (error) subjGrid.setAttribute('aria-invalid', 'true'); else subjGrid.removeAttribute('aria-invalid');
+                }
+                const subjectsProblem = () => isIrregular() && !subjBoxes.some(b => b.checked) ? 'Select at least one enrolled subject.' : '';
+                function updateSubjCount() { subjCount.textContent = subjBoxes.filter(b => b.checked).length + '/' + subjBoxes.length; }
+                function syncConditional() {
+                    const irregular = isIrregular();
+                    setReveal(subjectsBox, irregular);
+                    if (!irregular) markSubjects('');
+                }
+
+                const errEl = i => form.querySelector('[data-valmsg-for="' + i.id + '"]');
+                function mark(i, error) {            // error text, or '' = clear, null = neutral
+                    errEl(i).textContent = error || '';
+                    i.classList.remove('is-valid');
+                    if (error) { i.setAttribute('aria-invalid', 'true'); i.classList.remove('input-validation-error'); }
+                    else i.removeAttribute('aria-invalid');
+                }
+                function markValid(i) { mark(i, ''); if (i.type !== 'checkbox') i.classList.add('is-valid'); }
+
+                function problem(i) {                // returns an error message, or '' when the field is fine
+                    const v = i.value.trim();
+                    if (i === sn) return !v ? required.StudentNumber : (SN_FORMAT.test(v) ? '' : 'Use the format 0000-00000-MN-0.');
+                    if (i === pw) { if (!pw.value) return required.Password; const m = missingPasswordParts(pw.value); return m.length ? 'Password needs ' + m.join(', ') + '.' : ''; }
+                    if (i === cpw) { if (!cpw.value) return required.ConfirmPassword; return pw.value && pw.value !== cpw.value ? 'Passwords do not match.' : ''; }
+                    return v ? '' : required[i.id];
+                }
+
+                function setLoading(on) {
+                    btn.disabled = on;
+                    btn.classList.toggle('is-loading', on);
+                    btn.setAttribute('aria-busy', on);
+                    label.textContent = on ? 'Creating account...' : 'Create Account';
+                }
+                window.kokuResetLoading = () => setLoading(false);
+
+                // inputs the server already flagged (Razor adds input-validation-error)
+                [fn, ln, sn, pw, cpw, terms].forEach(i => { if (i.classList.contains('input-validation-error')) i.setAttribute('aria-invalid', 'true'); });
+                if (subjErr.textContent.trim()) subjGrid.setAttribute('aria-invalid', 'true');
+
+                // show / hide: each toggle controls only its own field
+                document.querySelectorAll('[data-toggle]').forEach(t => {
+                    const input = $(t.dataset.toggle);
+                    const name = t.getAttribute('aria-label').replace(/^(Show|Hide) /, '');
+                    t.addEventListener('click', () => {
+                        const show = input.type === 'password';
+                        input.type = show ? 'text' : 'password';
+                        t.textContent = show ? 'Hide' : 'Show';
+                        t.setAttribute('aria-pressed', show);
+                        t.setAttribute('aria-label', (show ? 'Hide ' : 'Show ') + name);
+                    });
+                });
+
+                // live password requirements (values are only read here, never stored or logged)
+                const criteria = $('criteria'), count = $('critCount');
+                function updateCriteria() {
+                    let met = 0;
+                    criteria.querySelectorAll('li[data-rule]').forEach(li => {
+                        const ok = rules[li.dataset.rule](pw.value, cpw.value);
+                        li.classList.toggle('is-met', ok);
+                        li.querySelector('.status').textContent = ok ? ' (met)' : ' (not met)';
+                        if (ok) met++;
+                    });
+                    count.textContent = met + '/5';
+                    criteria.classList.toggle('is-complete', met === 5);
+                }
+                updateCriteria();
+
+                // Student Number: trim stray spaces, always upper-case, keep the caret in place
+                sn.addEventListener('input', () => {
+                    const pos = sn.selectionStart;
+                    sn.value = sn.value.toUpperCase().replace(/\s/g, '');
+                    sn.setSelectionRange(pos, pos);
+                });
+                sn.value = sn.value.toUpperCase().trim();
+                sn.addEventListener('paste', e => {      // pasted text is cleaned first, so stray spaces never eat into the 15-character limit
+                    e.preventDefault();
+                    const text = (e.clipboardData.getData('text') || '').toUpperCase().replace(/\s/g, '');
+                    sn.setRangeText(text, sn.selectionStart, sn.selectionEnd, 'end');
+                    sn.value = sn.value.slice(0, 15);
+                    sn.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+
+                // while typing: clear an error as soon as the field becomes valid; never nag early
+                [fn, ln, sn, pw, cpw].forEach(i => {
+                    i.addEventListener('input', () => {
+                        if (i === pw || i === cpw) updateCriteria();
+                        if (i.hasAttribute('aria-invalid') && !problem(i)) markValid(i);
+                        if (i === pw && cpw.hasAttribute('aria-invalid') && !problem(cpw)) markValid(cpw);
+                    });
+                    i.addEventListener('blur', () => {                 // validate on leaving, but only once something was typed
+                        if (!i.value) return;
+                        const p = problem(i); p ? mark(i, p) : markValid(i);
+                    });
+                });
+                terms.addEventListener('change', () => { if (terms.checked) mark(terms, ''); });
+
+                // enrollment status / subjects
+                form.querySelectorAll('input[name="EnrollmentStatus"]').forEach(r => r.addEventListener('change', syncConditional));
+                subjBoxes.forEach(b => b.addEventListener('change', () => {
+                    updateSubjCount();
+                    if (subjGrid.hasAttribute('aria-invalid') && !subjectsProblem()) markSubjects('');
+                }));
+                syncConditional();     // also restores the right state after a server round-trip or the Back button
+                updateSubjCount();
+
+                form.addEventListener('submit', e => {
+                    if (btn.disabled) { e.preventDefault(); return; }
+                    const bad = [];
+                    [fn, ln, sn, pw, cpw].forEach(i => {
+                        const p = problem(i);
+                        p ? mark(i, p) : markValid(i);
+                        if (p) bad.push(i);
+                    });
+                    const sp = subjectsProblem();
+                    markSubjects(sp);
+                    if (sp) bad.push(subjBoxes[0]);
+                    if (!terms.checked) { mark(terms, 'Please confirm that you are enrolled in BSCS 2-5.'); bad.push(terms); }
+                    if (bad.length) {
+                        e.preventDefault();
+                        bad.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+                        bad[0].focus();
+                        return;
+                    }
+                    setLoading(true);
+                });
+
+                window.addEventListener('pageshow', ev => { if (ev.persisted) setLoading(false); });
+            })();
+    </script>
+</body>
+</html>
