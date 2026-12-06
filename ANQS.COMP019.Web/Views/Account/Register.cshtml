@@ -11,7 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - KOKU</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/koku-auth.css" asp-append-version="true" />
 </head>
@@ -92,7 +92,7 @@
                                 @foreach (var code in ANQS.COMP019.Web.Models.RegisterViewModel.AllSubjects)
                                 {
                                     <label class="pill">
-                                        <input type="checkbox" name="SelectedSubjects" value="@code" checked="@(Model.SelectedSubjects?.Contains(code) == true)" />
+                                        <input type="checkbox" name="SelectedSubjects" value="@code" checked="@(Model?.SelectedSubjects?.Contains(code) == true)" />
                                         <span>@code</span>
                                     </label>
                                 }
