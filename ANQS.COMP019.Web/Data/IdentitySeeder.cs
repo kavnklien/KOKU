@@ -14,35 +14,51 @@ namespace ANQS.COMP019.Web.Data
             try
             {
                 var db = services.GetRequiredService<ApplicationDbContext>();
+
                 if (!await db.Database.CanConnectAsync())
                 {
-                    logger.LogWarning("Database is not reachable yet; skipping Identity role/admin seeding.");
+                    logger.LogWarning(
+                        "Database is not reachable yet; skipping Identity seeding.");
                     return;
                 }
 
-                var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-                var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+                var roleManager =
+                    services.GetRequiredService<RoleManager<IdentityRole>>();
 
+                var userManager =
+                    services.GetRequiredService<UserManager<ApplicationUser>>();
+
+                // Seed application roles.
                 foreach (var roleName in Roles.All)
                 {
                     if (!await roleManager.RoleExistsAsync(roleName))
                     {
-                        var roleResult = await roleManager.CreateAsync(new IdentityRole(roleName));
+                        var roleResult = await roleManager.CreateAsync(
+                            new IdentityRole(roleName));
+
                         if (!roleResult.Succeeded)
                         {
-                            logger.LogWarning("Failed to create role {Role}: {Errors}",
+                            logger.LogWarning(
+                                "Failed to create role {Role}: {Errors}",
                                 roleName,
-                                string.Join("; ", roleResult.Errors.Select(e => e.Description)));
+                                string.Join("; ",
+                                    roleResult.Errors.Select(e => e.Description)));
+
+                            return;
                         }
                     }
                 }
 
-                var existingAdmins = await userManager.GetUsersInRoleAsync(Roles.Admin);
+                // Skip administrator creation if one already exists.
+                var existingAdmins =
+                    await userManager.GetUsersInRoleAsync(Roles.Admin);
+
                 if (existingAdmins.Count > 0)
                 {
                     return;
                 }
 
+                // Read administrator credentials from configuration.
                 var studentId = configuration["SeedAdmin:StudentID"];
                 var firstName = configuration["SeedAdmin:FirstName"];
                 var lastName = configuration["SeedAdmin:LastName"];
@@ -53,53 +69,75 @@ namespace ANQS.COMP019.Web.Data
                     || string.IsNullOrWhiteSpace(lastName)
                     || string.IsNullOrWhiteSpace(password))
                 {
-                    if (!env.IsDevelopment())
-                    {
-                        logger.LogWarning("SeedAdmin configuration is missing in non-Development environment; skipping initial Admin seeding.");
-                        return;
-                    }
+                    logger.LogWarning(
+                        "SeedAdmin configuration is missing. " +
+                        "Skipping initial administrator seeding.");
 
-                    studentId = "0000-00000-MN-0";
-                    firstName = "Class";
-                    lastName = "President";
-                    password = "KokuAdmin1!";
+                    return;
                 }
 
-                var normalizedStudentId = studentId.Trim().ToUpperInvariant();
-                var adminUser = await userManager.FindByNameAsync(normalizedStudentId);
-                if (adminUser is null)
+                var normalizedStudentId =
+                    studentId.Trim().ToUpperInvariant();
+
+                var adminUser =
+                    await userManager.FindByNameAsync(normalizedStudentId);
+
+                // Prevent automatic promotion of an existing account.
+                if (adminUser is not null)
                 {
-                    adminUser = new ApplicationUser
-                    {
-                        UserName = normalizedStudentId,
-                        StudentID = normalizedStudentId,
-                        FirstName = firstName.Trim(),
-                        LastName = lastName.Trim(),
-                        AccountStatus = "ACTIVE"
-                    };
+                    logger.LogWarning(
+                        "The initial administrator username already exists. " +
+                        "Skipping automatic Admin assignment.");
 
-                    var createResult = await userManager.CreateAsync(adminUser, password);
-                    if (!createResult.Succeeded)
-                    {
-                        logger.LogWarning("Failed to create seeded Admin user: {Errors}",
-                            string.Join("; ", createResult.Errors.Select(e => e.Description)));
-                        return;
-                    }
+                    return;
                 }
 
-                if (!await userManager.IsInRoleAsync(adminUser, Roles.Admin))
+                // Create the initial approved administrator.
+                adminUser = new ApplicationUser
                 {
-                    var addRoleResult = await userManager.AddToRoleAsync(adminUser, Roles.Admin);
-                    if (!addRoleResult.Succeeded)
-                    {
-                        logger.LogWarning("Failed to assign Admin role to seeded user: {Errors}",
-                            string.Join("; ", addRoleResult.Errors.Select(e => e.Description)));
-                    }
+                    UserName = normalizedStudentId,
+                    StudentID = normalizedStudentId,
+                    FirstName = firstName.Trim(),
+                    LastName = lastName.Trim(),
+                    IsApproved = true,
+                    AccountStatus = "ACTIVE"
+                };
+
+                var createResult =
+                    await userManager.CreateAsync(adminUser, password);
+
+                if (!createResult.Succeeded)
+                {
+                    logger.LogWarning(
+                        "Failed to create seeded Admin user: {Errors}",
+                        string.Join("; ",
+                            createResult.Errors.Select(e => e.Description)));
+
+                    return;
                 }
+
+                // Assign the administrator role.
+                var addRoleResult =
+                    await userManager.AddToRoleAsync(adminUser, Roles.Admin);
+
+                if (!addRoleResult.Succeeded)
+                {
+                    logger.LogWarning(
+                        "Failed to assign Admin role to seeded user: {Errors}",
+                        string.Join("; ",
+                            addRoleResult.Errors.Select(e => e.Description)));
+
+                    return;
+                }
+
+                logger.LogInformation(
+                    "Initial administrator seeded successfully.");
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Skipping Identity seeding because the database schema is not ready yet.");
+                logger.LogWarning(
+                    ex,
+                    "Identity seeding could not be completed.");
             }
         }
     }

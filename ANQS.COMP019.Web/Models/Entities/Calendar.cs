@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ANQS.COMP019.Web.Models.Entities
@@ -11,9 +12,8 @@ namespace ANQS.COMP019.Web.Models.Entities
         [Required]
         public string UserId { get; set; } = string.Empty;
 
-        [Required]
         [MaxLength(20)]
-        public string CourseCode { get; set; } = string.Empty;
+        public string? CourseCode { get; set; }
 
         public DateTime? Deadline { get; set; }
 
@@ -34,6 +34,10 @@ namespace ANQS.COMP019.Web.Models.Entities
         public ApplicationUser User { get; set; } = null!;
 
         [ForeignKey(nameof(CourseCode))]
-        public Subject Subject { get; set; } = null!;
+        public Subject? Subject { get; set; }
+
+        public bool IsArchived { get; set; } = false;
+
+        public DateTime? ArchivedAt { get; set; }
     }
 }

@@ -60,7 +60,11 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            if (!string.Equals(user.AccountStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+            if (!user.IsApproved ||
+                !string.Equals(
+                    user.AccountStatus,
+                    "ACTIVE",
+                    StringComparison.OrdinalIgnoreCase))
             {
                 TempData["UnapprovedWarning"] = true;
                 return View(model);

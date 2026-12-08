@@ -20,19 +20,42 @@
             </p>
 
             <div class="landing-actions">
-                <a asp-area="Identity" asp-page="/Account/Login"
-                   class="btn btn-primary landing-btn">
-                    Log in
-                </a>
-                <a asp-area="Identity" asp-page="/Account/Register"
-                   class="btn btn-outline-teal landing-btn">
-                    Register
-                </a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <p>Signed in as @User.Identity.Name</p>
+
+                    <form asp-area=""
+                          asp-controller="Account"
+                          asp-action="Logout"
+                          method="post"
+                          asp-antiforgery="true">
+                        <button type="submit"
+                                class="btn btn-primary landing-btn">
+                            Log out
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-area=""
+                       asp-controller="Account"
+                       asp-action="Login"
+                       class="btn btn-primary landing-btn">
+                        Log in
+                    </a>
+
+                    <a asp-area=""
+                       asp-controller="Account"
+                       asp-action="Register"
+                       class="btn btn-outline-teal landing-btn">
+                        Register
+                    </a>
+                }
             </div>
         </div>
 
         <div class="landing-art">
-            <img src="~/images/koku-logo.png"
+            <img src="~/images/koku-mascot.png"
                  alt="KOKU class mascot"
                  class="landing-mascot" />
         </div>

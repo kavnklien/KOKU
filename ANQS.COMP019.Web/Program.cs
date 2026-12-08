@@ -5,15 +5,23 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+// Configure the database.
+var connectionString =
+    builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "Connection string 'DefaultConnection' not found.");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
+
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
+// Configure ASP.NET Core Identity with ApplicationUser and roles.
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
+    // Preserve the key-length setting from AddDefaultIdentity.
+    options.Stores.MaxLengthForKeys = 128;
+
     options.Password.RequiredLength = 8;
     options.Password.RequireUppercase = true;
     options.Password.RequireLowercase = true;
@@ -29,7 +37,10 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
-builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
+// Add application-specific claims to the signed-in user.
+builder.Services.AddScoped<
+    IUserClaimsPrincipalFactory<ApplicationUser>,
+    ApplicationUserClaimsPrincipalFactory>();
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -38,20 +49,30 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
+// Endpoints using this policy require an approved, active user.
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("ActiveUser", policy =>
         policy.RequireAuthenticatedUser()
-              .RequireClaim("AccountStatus", "ACTIVE"));
+              .RequireClaim("AccountStatus", "ACTIVE")
+              .RequireClaim("IsApproved", bool.TrueString));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
 
+// Seed Identity roles and the initial administrator.
 using (var scope = app.Services.CreateScope())
 {
-    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("IdentitySeeder");
-    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration, app.Environment, logger);
+    var logger = scope.ServiceProvider
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("IdentitySeeder");
+
+    await IdentitySeeder.SeedAsync(
+        scope.ServiceProvider,
+        app.Configuration,
+        app.Environment,
+        logger);
 }
 
 // Configure the HTTP request pipeline.
@@ -62,7 +83,6 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -80,6 +100,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapRazorPages()
-   .WithStaticAssets();
+    .WithStaticAssets();
 
 app.Run();
