@@ -9,12 +9,24 @@ namespace ANQS.COMP019.Web.Data
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
         IOptions<IdentityOptions> optionsAccessor)
-        : UserClaimsPrincipalFactory<ApplicationUser, IdentityRole>(userManager, roleManager, optionsAccessor)
+        : UserClaimsPrincipalFactory<ApplicationUser, IdentityRole>(
+            userManager,
+            roleManager,
+            optionsAccessor)
     {
-        protected override async Task<ClaimsIdentity> GenerateClaimsAsync(ApplicationUser user)
+        protected override async Task<ClaimsIdentity> GenerateClaimsAsync(
+            ApplicationUser user)
         {
             var identity = await base.GenerateClaimsAsync(user);
-            identity.AddClaim(new Claim("AccountStatus", user.AccountStatus));
+
+            identity.AddClaim(new Claim(
+                "AccountStatus",
+                user.AccountStatus.ToUpperInvariant()));
+
+            identity.AddClaim(new Claim(
+                "IsApproved",
+                user.IsApproved ? bool.TrueString : bool.FalseString));
+
             return identity;
         }
     }

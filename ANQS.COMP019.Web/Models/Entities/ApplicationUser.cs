@@ -17,8 +17,17 @@ namespace ANQS.COMP019.Web.Models.Entities
         [MaxLength(30)]
         public string StudentID { get; set; } = string.Empty;
 
+        public bool IsApproved { get; set; } = false;
+
         [Required]
         [MaxLength(20)]
-        public string AccountStatus { get; set; } = "PENDING";
+        public string AccountStatus { get; set; } = "ACTIVE";
+
+        [Required]
+        [MaxLength(20)]
+        public string EnrollmentStatus { get; set; } = "Regular";
+
+        [MaxLength(50)]
+        public string? OfficerPosition { get; set; }
     }
 }
