@@ -1,11 +1,15 @@
 using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Filters;
+using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Models.Entities;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<KokuAppOptions>(
+    builder.Configuration.GetSection("App"));
 
 // Configure the database.
 var connectionString =
@@ -59,6 +63,9 @@ builder.Services.AddAuthorizationBuilder()
               .RequireClaim("IsApproved", bool.TrueString));
 
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IUserShellService, UserShellService>();
+builder.Services.AddScoped<ISubjectService, SubjectService>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
 
 builder.Services.AddControllersWithViews(options =>
 {
