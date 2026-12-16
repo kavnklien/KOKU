@@ -1,17 +1,11 @@
-﻿using ANQS.COMP019.Web.Data;
-using ANQS.COMP019.Web.Models;
-using ANQS.COMP019.Web.Models.Entities;
+﻿using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ANQS.COMP019.Web.Controllers
 {
-    public class AccountController(
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        RoleManager<IdentityRole> roleManager) : Controller
+    public class AccountController(IAccountService accountService) : Controller
     {
         // GET: /Account/Login
         [HttpGet]
@@ -20,6 +14,11 @@ namespace ANQS.COMP019.Web.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
+                if (User.HasClaim("MustChangePassword", bool.TrueString))
+                {
+                    return RedirectToAction(nameof(ChangePassword));
+                }
+
                 return RedirectToAction("Index", "Home");
             }
 
@@ -40,50 +39,54 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            var studentId = model.StudentNumber.Trim().ToUpperInvariant();
-            var user = await userManager.Users.FirstOrDefaultAsync(u => u.StudentID == studentId);
+            var result = await accountService.LoginAsync(model);
 
-            if (user is null)
+            switch (result.Outcome)
             {
-                TempData["AuthError"] = true;
-                return View(model);
+                case LoginOutcome.Success:
+                    if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    {
+                        return LocalRedirect(returnUrl);
+                    }
+
+                    return RedirectToAction("Index", "Home");
+
+                case LoginOutcome.MustChangePassword:
+                    TempData["ForcePasswordChange"] = true;
+                    return RedirectToAction(nameof(ChangePassword));
+
+                case LoginOutcome.Unapproved:
+                    TempData["UnapprovedWarning"] = true;
+                    return View(model);
+
+                case LoginOutcome.LockedOut:
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Too many failed login attempts. Please try again in 5 minutes.");
+                    TempData["AuthError"] = true;
+                    return View(model);
+
+                default:
+                    TempData["AuthError"] = true;
+                    return View(model);
             }
-
-            var checkResult = await signInManager.CheckPasswordSignInAsync(
-                user,
-                model.Password,
-                lockoutOnFailure: true);
-
-            if (!checkResult.Succeeded)
-            {
-                TempData["AuthError"] = true;
-                return View(model);
-            }
-
-            if (!user.IsApproved ||
-                !string.Equals(
-                    user.AccountStatus,
-                    "ACTIVE",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                TempData["UnapprovedWarning"] = true;
-                return View(model);
-            }
-
-            await signInManager.SignInAsync(user, isPersistent: false);
-
-            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-            {
-                return LocalRedirect(returnUrl);
-            }
-
-            return RedirectToAction("Index", "Home");
         }
 
         // GET: /Account/Register
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Register()
         {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.HasClaim("MustChangePassword", bool.TrueString))
+                {
+                    return RedirectToAction(nameof(ChangePassword));
+                }
+
+                return RedirectToAction("Index", "Home");
+            }
+
             return View(new RegisterViewModel());
         }
 
@@ -98,71 +101,91 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            var studentId = model.StudentNumber;
-            var exists = await userManager.Users.AnyAsync(u => u.StudentID == studentId);
-
-            if (exists)
+            var result = await accountService.RegisterAsync(model);
+            if (!result.Succeeded)
             {
-                ModelState.AddModelError(
-                    nameof(model.StudentNumber),
-                    "This Student Number is already registered.");
-                return View(model);
-            }
-
-            // ASP.NET Identity requires a unique non-empty UserName on creation; default to StudentID until customized later.
-            var initialUserName = await userManager.Users.AnyAsync(u => u.UserName == studentId)
-                ? $"{studentId}-{Guid.NewGuid():N}"
-                : studentId;
-
-            var user = new ApplicationUser
-            {
-                UserName = initialUserName,
-                StudentID = studentId,
-                FirstName = model.FirstName,
-                LastName = model.LastName,
-                AccountStatus = "PENDING"
-            };
-
-            var createResult = await userManager.CreateAsync(user, model.Password);
-            if (!createResult.Succeeded)
-            {
-                foreach (var error in createResult.Errors)
+                var key = result.DuplicateField ?? string.Empty;
+                foreach (var error in result.Errors ?? ["Registration could not be completed."])
                 {
-                    ModelState.AddModelError(string.Empty, error.Description);
+                    ModelState.AddModelError(key, error);
                 }
 
                 return View(model);
             }
 
-            if (!await roleManager.RoleExistsAsync(Roles.Student))
-            {
-                await roleManager.CreateAsync(new IdentityRole(Roles.Student));
-            }
-
-            var roleResult = await userManager.AddToRoleAsync(user, Roles.Student);
-            if (!roleResult.Succeeded)
-            {
-                foreach (var error in roleResult.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-
-                return View(model);
-            }
-
-            // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml
+            // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml.
             TempData["PendingFirstName"] = model.FirstName;
-            TempData["PendingStudentNumber"] = studentId;
+            TempData["PendingStudentNumber"] = model.StudentNumber;
 
             return RedirectToAction(nameof(Login));
         }
 
+        // GET: /Account/ChangePassword
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword()
+        {
+            var user = await accountService.GetUserByPrincipalAsync(User);
+            if (user is null)
+            {
+                await accountService.LogoutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            return View(new ChangePasswordViewModel
+            {
+                IsForced = user.MustChangePassword
+            });
+        }
+
+        // POST: /Account/ChangePassword
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            var user = await accountService.GetUserByPrincipalAsync(User);
+            if (user is null)
+            {
+                await accountService.LogoutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            model.IsForced = user.MustChangePassword;
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var result = await accountService.ChangePasswordAsync(user.Id, model);
+            if (!result.Succeeded)
+            {
+                var key = result.SameAsCurrentPassword
+                    ? nameof(model.NewPassword)
+                    : string.Empty;
+
+                foreach (var error in result.Errors ?? ["Password could not be updated."])
+                {
+                    ModelState.AddModelError(key, error);
+                }
+
+                return View(model);
+            }
+
+            TempData["PasswordChangedSuccess"] = true;
+            TempData["StatusMessage"] = "Your password has been updated.";
+
+            return RedirectToAction("Index", "Home");
+        }
+
         // POST: /Account/Logout
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
-            await signInManager.SignOutAsync();
+            await accountService.LogoutAsync();
             return RedirectToAction(nameof(Login));
         }
 

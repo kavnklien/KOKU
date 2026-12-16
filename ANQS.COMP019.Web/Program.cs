@@ -1,5 +1,7 @@
 using ANQS.COMP019.Web.Data;
+using ANQS.COMP019.Web.Filters;
 using ANQS.COMP019.Web.Models.Entities;
+using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,7 +58,12 @@ builder.Services.AddAuthorizationBuilder()
               .RequireClaim("AccountStatus", "ACTIVE")
               .RequireClaim("IsApproved", bool.TrueString));
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<IAccountService, AccountService>();
+
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<MustChangePasswordFilter>();
+});
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
