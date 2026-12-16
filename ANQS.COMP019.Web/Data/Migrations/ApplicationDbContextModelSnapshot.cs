@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205202418_AddEnrollmentAndOfficerFields";
+    public override string LastMigrationId => "20261217021500_AddMustChangePassword";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -129,6 +129,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<bool>("MustChangePassword")
+                    .HasColumnType("bit");
 
                 b.Property<string>("NormalizedEmail")
                     .HasMaxLength(256)
