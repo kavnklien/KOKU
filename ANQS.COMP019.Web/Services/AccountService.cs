@@ -59,6 +59,16 @@ public class AccountService(
                 : LoginOutcome.Success);
     }
 
+    public async Task<IReadOnlyList<SubjectOptionItem>> GetAvailableSubjectsAsync() =>
+        await dbContext.Subjects
+            .OrderBy(s => s.CourseCode)
+            .Select(s => new SubjectOptionItem
+            {
+                CourseCode = s.CourseCode,
+                CourseTitle = s.CourseTitle
+            })
+            .ToListAsync();
+
     public async Task<RegisterResult> RegisterAsync(RegisterViewModel model)
     {
         var studentId = model.StudentNumber;
@@ -70,6 +80,39 @@ public class AccountService(
                 Succeeded: false,
                 DuplicateField: nameof(RegisterViewModel.StudentNumber),
                 Errors: ["This Student Number is already registered."]);
+        }
+
+        var availableSubjects = await dbContext.Subjects
+            .Select(s => s.CourseCode)
+            .ToListAsync();
+
+        var isIrregular = string.Equals(
+            model.EnrollmentStatus,
+            RegisterViewModel.Irregular,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (isIrregular && availableSubjects.Count > 0)
+        {
+            var picked = (model.SelectedSubjects ?? [])
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .ToList();
+
+            if (picked.Count == 0)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    DuplicateField: nameof(RegisterViewModel.SelectedSubjects),
+                    Errors: ["Select at least one enrolled subject."]);
+            }
+
+            var availableSet = new HashSet<string>(availableSubjects, StringComparer.OrdinalIgnoreCase);
+            if (picked.Any(code => !availableSet.Contains(code)))
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    DuplicateField: nameof(RegisterViewModel.SelectedSubjects),
+                    Errors: ["One or more selected subjects are not valid."]);
+            }
         }
 
         // ASP.NET Identity requires a unique non-empty UserName; default to StudentID until customized later.
@@ -119,10 +162,6 @@ public class AccountService(
                     Succeeded: false,
                     Errors: roleResult.Errors.Select(e => e.Description).ToList());
             }
-
-            var availableSubjects = await dbContext.Subjects
-                .Select(s => s.CourseCode)
-                .ToListAsync();
 
             var enrolledCodes = ResolveEnrolledSubjects(model, availableSubjects);
 

@@ -75,7 +75,7 @@ namespace ANQS.COMP019.Web.Controllers
         // GET: /Account/Register
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult Register()
+        public async Task<IActionResult> Register()
         {
             if (User.Identity?.IsAuthenticated == true)
             {
@@ -87,7 +87,10 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            return View(new RegisterViewModel());
+            return View(new RegisterViewModel
+            {
+                AvailableSubjects = await accountService.GetAvailableSubjectsAsync()
+            });
         }
 
         // POST: /Account/Register
@@ -98,6 +101,7 @@ namespace ANQS.COMP019.Web.Controllers
         {
             if (!ModelState.IsValid)
             {
+                model.AvailableSubjects = await accountService.GetAvailableSubjectsAsync();
                 return View(model);
             }
 
@@ -110,6 +114,7 @@ namespace ANQS.COMP019.Web.Controllers
                     ModelState.AddModelError(key, error);
                 }
 
+                model.AvailableSubjects = await accountService.GetAvailableSubjectsAsync();
                 return View(model);
             }
 

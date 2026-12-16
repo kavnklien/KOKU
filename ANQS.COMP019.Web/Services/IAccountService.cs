@@ -34,6 +34,8 @@ public interface IAccountService
 
     Task<RegisterResult> RegisterAsync(RegisterViewModel model);
 
+    Task<IReadOnlyList<SubjectOptionItem>> GetAvailableSubjectsAsync();
+
     Task<ChangePasswordResult> ChangePasswordAsync(string userId, ChangePasswordViewModel model);
 
     Task LogoutAsync();

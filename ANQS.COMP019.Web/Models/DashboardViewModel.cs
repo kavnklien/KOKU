@@ -125,6 +125,12 @@ public sealed class DashboardViewModel
     public int PendingTaskCount => Deadlines.Count(d => !d.IsDone);
     public int DoneTaskCount => Deadlines.Count(d => d.IsDone);
 
+    private static readonly IReadOnlyList<string> MockSubjects =
+    [
+        "COMP 005", "COMP 006", "COMP 009", "COMP 019",
+        "COSC 201", "MATH 018", "GEED 008", "PATHFIT 003"
+    ];
+
     /// <summary>
     /// Mock dashboard data until the database is wired. Sample "today" is Sunday, December 6, 2026:
     /// tomorrow is Mon Dec 7, Friday is Dec 11, and the following Monday is Dec 14.
@@ -132,12 +138,12 @@ public sealed class DashboardViewModel
     public static DashboardViewModel CreateMock(UserShell shell) => new()
     {
         Shell = shell,
-        SubjectFilters = RegisterViewModel.AllSubjects,
+        SubjectFilters = MockSubjects,
         CompletedTaskCount = 5,
         EnrollmentStatus = "Regular",
-        EnrolledSubjects = RegisterViewModel.AllSubjects,
-        EnrolledSubjectCount = RegisterViewModel.AllSubjects.Count,
-        TotalSubjectCount = RegisterViewModel.AllSubjects.Count,
+        EnrolledSubjects = MockSubjects,
+        EnrolledSubjectCount = MockSubjects.Count,
+        TotalSubjectCount = MockSubjects.Count,
 
         NextUp = new NextUpItem
         {

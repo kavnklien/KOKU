@@ -1,9 +1,11 @@
 @using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
 @{
     // Fall back to the least-privileged role if a controller forgot to set the shell.
     var shell = ViewData["Shell"] as UserShell ?? UserShell.ForRole(UserRole.Student);
     var active = ViewData["Active"] as string ?? "Dashboard";
     var pageTitle = ViewData["Title"] as string ?? "Dashboard";
+    var sectionName = AppOptions.Value.SectionName;
     var today = DateTime.Now;
 
     // Preview switcher: Debug builds AND a local host only. Never rendered in Release or on a deployed host.
@@ -41,7 +43,7 @@
         <a class="brand" href="/" aria-label="KOKU home">
             <img src="~/images/koku-mascot.png" alt="" height="34" />
             <span class="brand-name">KOKU</span>
-            <span class="brand-tag">BSCS 2-5</span>
+            <span class="brand-tag">@sectionName</span>
         </a>
 
         <div class="date-pill">
@@ -111,14 +113,16 @@
         </div>
 
         <div class="sidebar-foot">
-            <a class="nav-item" href="/Settings">
+            <a class="nav-item @(active == "Settings" ? "is-active" : "")" href="/Settings" aria-current="@(active == "Settings" ? "page" : null)">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
                 <span>Settings</span>
             </a>
-            <a class="nav-item" asp-controller="Account" asp-action="Login">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
-                <span>Log Out</span>
-            </a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="nav-logout-form">
+                <button type="submit" class="nav-item nav-item--btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+                    <span>Log Out</span>
+                </button>
+            </form>
         </div>
     </aside>
 
