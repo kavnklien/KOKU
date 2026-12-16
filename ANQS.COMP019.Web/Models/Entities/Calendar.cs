@@ -15,6 +15,8 @@ namespace ANQS.COMP019.Web.Models.Entities
         [MaxLength(20)]
         public string? CourseCode { get; set; }
 
+        public int? AnnouncementID { get; set; }
+
         public DateTime? Deadline { get; set; }
 
         public DateTime? StartTime { get; set; }
@@ -35,6 +37,9 @@ namespace ANQS.COMP019.Web.Models.Entities
 
         [ForeignKey(nameof(CourseCode))]
         public Subject? Subject { get; set; }
+
+        [ForeignKey(nameof(AnnouncementID))]
+        public Announcement? Announcement { get; set; }
 
         public bool IsArchived { get; set; } = false;
 

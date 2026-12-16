@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217021500_AddMustChangePassword";
+    public override string LastMigrationId => "20261217032000_AddCalendarAnnouncementLink";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -193,6 +193,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(calendarID);
 
+                b.Property<int?>("AnnouncementID")
+                    .HasColumnType("int");
+
                 b.Property<DateTime?>("ArchivedAt")
                     .HasColumnType("datetime2");
 
@@ -229,6 +232,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(450)");
 
                 b.HasKey("CalendarID");
+
+                b.HasIndex("AnnouncementID")
+                    .IsUnique()
+                    .HasFilter("[AnnouncementID] IS NOT NULL");
 
                 b.HasIndex("CourseCode");
 
@@ -472,6 +479,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.Calendar", b =>
             {
+                b.HasOne("ANQS.COMP019.Web.Models.Entities.Announcement", "Announcement")
+                    .WithMany()
+                    .HasForeignKey("AnnouncementID")
+                    .OnDelete(DeleteBehavior.NoAction);
+
                 b.HasOne("ANQS.COMP019.Web.Models.Entities.Subject", "Subject")
                     .WithMany()
                     .HasForeignKey("CourseCode")
@@ -482,6 +494,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.Navigation("Announcement");
 
                 b.Navigation("Subject");
 

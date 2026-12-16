@@ -32,6 +32,13 @@ namespace ANQS.COMP019.Web.Data
                 .HasIndex(s => new { s.UserId, s.CourseCode })
                 .IsUnique();
 
+            // Allow only one calendar entry per linked announcement.
+            // Manual calendar entries with a null AnnouncementID are excluded.
+            builder.Entity<Calendar>()
+                .HasIndex(c => c.AnnouncementID)
+                .IsUnique()
+                .HasFilter("[AnnouncementID] IS NOT NULL");
+
             // Allow only one task per student for each calendar entry.
             // Standalone tasks with a null CalendarID are excluded.
             builder.Entity<ToDo>()
@@ -80,6 +87,14 @@ namespace ANQS.COMP019.Web.Data
                 .HasOne(c => c.Subject)
                 .WithMany()
                 .HasForeignKey(c => c.CourseCode)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Calendar: optional source announcement relationship.
+            builder.Entity<Calendar>()
+                .HasOne(c => c.Announcement)
+                .WithMany()
+                .HasForeignKey(c => c.AnnouncementID)
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
