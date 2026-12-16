@@ -120,35 +120,14 @@ public class AccountService(
                     Errors: roleResult.Errors.Select(e => e.Description).ToList());
             }
 
-            var enrolledCodes = model.GetEnrolledSubjects()
-                .Where(c => !string.IsNullOrWhiteSpace(c))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var availableSubjects = await dbContext.Subjects
+                .Select(s => s.CourseCode)
+                .ToListAsync();
+
+            var enrolledCodes = ResolveEnrolledSubjects(model, availableSubjects);
 
             if (enrolledCodes.Count > 0)
             {
-                var existingCodes = await dbContext.Subjects
-                    .Select(s => s.CourseCode)
-                    .ToListAsync();
-
-                var existingSet = new HashSet<string>(
-                    existingCodes,
-                    StringComparer.OrdinalIgnoreCase);
-
-                var missingSubjects = enrolledCodes
-                    .Where(code => !existingSet.Contains(code))
-                    .Select(code => new Subject
-                    {
-                        CourseCode = code,
-                        CourseTitle = code
-                    })
-                    .ToList();
-
-                if (missingSubjects.Count > 0)
-                {
-                    dbContext.Subjects.AddRange(missingSubjects);
-                }
-
                 foreach (var code in enrolledCodes)
                 {
                     dbContext.StudentSubjects.Add(new StudentSubject
@@ -225,4 +204,25 @@ public class AccountService(
 
     public Task<ApplicationUser?> GetUserByPrincipalAsync(ClaimsPrincipal principal) =>
         userManager.GetUserAsync(principal);
+
+    private static List<string> ResolveEnrolledSubjects(
+        RegisterViewModel model,
+        IReadOnlyList<string> availableSubjects)
+    {
+        if (!string.Equals(model.EnrollmentStatus, RegisterViewModel.Irregular, StringComparison.OrdinalIgnoreCase))
+        {
+            return availableSubjects
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        var selectedSet = new HashSet<string>(
+            (model.SelectedSubjects ?? []).Where(s => !string.IsNullOrWhiteSpace(s)),
+            StringComparer.OrdinalIgnoreCase);
+
+        return availableSubjects
+            .Where(selectedSet.Contains)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 }

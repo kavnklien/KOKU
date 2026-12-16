@@ -1,23 +1,10 @@
 using ANQS.COMP019.Web.Models.Entities;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
 namespace ANQS.COMP019.Web.Data
 {
     public static class IdentitySeeder
     {
-        private static readonly (string Code, string Title)[] DefaultSubjects =
-        [
-            ("COMP 005", "Computer Programming 2"),
-            ("COMP 006", "Data Structures and Algorithms"),
-            ("COMP 009", "Object-Oriented Programming"),
-            ("COMP 019", "Applications Development and Emerging Technologies"),
-            ("COSC 201", "Discrete Structures 2"),
-            ("MATH 018", "Calculus I"),
-            ("GEED 008", "Ethics"),
-            ("PATHFIT 003", "Physical Activity Towards Health and Fitness 3")
-        ];
-
         public static async Task SeedAsync(
             IServiceProvider services,
             IConfiguration configuration,
@@ -34,8 +21,6 @@ namespace ANQS.COMP019.Web.Data
                         "Database is not reachable yet; skipping Identity seeding.");
                     return;
                 }
-
-                await SeedSubjectsAsync(db);
 
                 var roleManager =
                     services.GetRequiredService<RoleManager<IdentityRole>>();
@@ -153,32 +138,6 @@ namespace ANQS.COMP019.Web.Data
                 logger.LogWarning(
                     ex,
                     "Identity seeding could not be completed.");
-            }
-        }
-
-        private static async Task SeedSubjectsAsync(ApplicationDbContext db)
-        {
-            var existingCodes = await db.Subjects
-                .Select(s => s.CourseCode)
-                .ToListAsync();
-
-            var existingSet = new HashSet<string>(
-                existingCodes,
-                StringComparer.OrdinalIgnoreCase);
-
-            var missingSubjects = DefaultSubjects
-                .Where(s => !existingSet.Contains(s.Code))
-                .Select(s => new Subject
-                {
-                    CourseCode = s.Code,
-                    CourseTitle = s.Title
-                })
-                .ToList();
-
-            if (missingSubjects.Count > 0)
-            {
-                db.Subjects.AddRange(missingSubjects);
-                await db.SaveChangesAsync();
             }
         }
     }
