@@ -62,6 +62,7 @@ builder.Services.AddAuthorizationBuilder()
               .RequireClaim("AccountStatus", "ACTIVE")
               .RequireClaim("IsApproved", bool.TrueString));
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IUserShellService, UserShellService>();
 builder.Services.AddScoped<ISubjectService, SubjectService>();

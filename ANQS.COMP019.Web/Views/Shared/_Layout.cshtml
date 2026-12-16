@@ -1,12 +1,14 @@
 @using ANQS.COMP019.Web.Models
+@using ANQS.COMP019.Web.Services
 @inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
+@inject TimeProvider TimeProvider
 @{
     // Fall back to the least-privileged role if a controller forgot to set the shell.
     var shell = ViewData["Shell"] as UserShell ?? UserShell.ForRole(UserRole.Student);
     var active = ViewData["Active"] as string ?? "Dashboard";
     var pageTitle = ViewData["Title"] as string ?? "Dashboard";
     var sectionName = AppOptions.Value.SectionName;
-    var today = DateTime.Now;
+    var today = KokuTime.ManilaNow(TimeProvider);
 
     // Preview switcher: Debug builds AND a local host only. Never rendered in Release or on a deployed host.
     var showRolePreview = false;

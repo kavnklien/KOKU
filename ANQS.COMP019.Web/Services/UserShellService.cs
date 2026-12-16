@@ -12,7 +12,8 @@ namespace ANQS.COMP019.Web.Services;
 /// </summary>
 public sealed class UserShellService(
     ApplicationDbContext dbContext,
-    UserManager<ApplicationUser> userManager) : IUserShellService
+    UserManager<ApplicationUser> userManager,
+    TimeProvider timeProvider) : IUserShellService
 {
     public async Task<UserShell> BuildShellAsync(ClaimsPrincipal principal)
     {
@@ -36,7 +37,7 @@ public sealed class UserShellService(
                 u => !u.IsApproved || u.AccountStatus != "ACTIVE")
             : 0;
 
-        var nowUtc = DateTime.UtcNow;
+        var nowUtc = KokuTime.UtcNow(timeProvider);
         var activeAnnouncements = await dbContext.Announcements.CountAsync(
             a => a.AnnouncementExpiration == null || a.AnnouncementExpiration > nowUtc);
 
