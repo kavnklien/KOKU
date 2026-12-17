@@ -114,6 +114,12 @@ public sealed class DashboardViewModel
     public int PendingTaskCount => Deadlines.Count(d => !d.IsDone);
     public int DoneTaskCount => Deadlines.Count(d => d.IsDone);
 
+    private static readonly IReadOnlyList<string> MockSubjects =
+    [
+        "COMP 005", "COMP 006", "COMP 009", "COMP 019",
+        "COSC 201", "MATH 018", "GEED 008", "PATHFIT 003"
+    ];
+
     /// <summary>
     /// Mock dashboard data until the database is wired. Announcements come from <see cref="AnnouncementSeedStore"/>
     /// so Dashboard, Announcements Board, and the sidebar badge share one source of truth.
@@ -125,9 +131,9 @@ public sealed class DashboardViewModel
         SubjectFilters = AnnouncementsViewModel.Subjects,
         CompletedTaskCount = 5,
         EnrollmentStatus = "Regular",
-        EnrolledSubjects = RegisterViewModel.AllSubjects,
-        EnrolledSubjectCount = RegisterViewModel.AllSubjects.Count,
-        TotalSubjectCount = RegisterViewModel.AllSubjects.Count,
+        EnrolledSubjects = MockSubjects,
+        EnrolledSubjectCount = MockSubjects.Count,
+        TotalSubjectCount = MockSubjects.Count,
 
         NextUp = new NextUpItem
         {

@@ -1,8 +1,11 @@
 @model ANQS.COMP019.Web.Models.DashboardViewModel
+@inject Microsoft.Extensions.Options.IOptions<ANQS.COMP019.Web.Models.KokuAppOptions> AppOptions
 @{
     ViewData["Title"] = "Dashboard";
     ViewData["Active"] = "Dashboard";
     var shell = Model.Shell;
+    var sectionName = AppOptions.Value.SectionName;
+    var sectionLabelUpper = sectionName.ToUpperInvariant();
     var doneInList = Model.DoneTaskCount;
     var hasAnnouncements = Model.Announcements.Any();
     var hasDeadlines = Model.Deadlines.Any();
@@ -30,9 +33,9 @@
     @* ---------- Hero ---------- *@
     <section class="hero-banner" aria-labelledby="heroTitle">
         <div class="hero-main">
-            <span class="hero-badge">BSCS 2-5 SECTION HUB</span>
+            <span class="hero-badge">@sectionLabelUpper SECTION HUB</span>
             <h1 id="heroTitle">Welcome back, @shell.FirstName!</h1>
-            <p>Stay on top of BSCS 2-5 class announcements, upcoming deadlines, and daily schedules in one organized place.</p>
+            <p>Stay on top of @sectionName class announcements, upcoming deadlines, and daily schedules in one organized place.</p>
             <div class="hero-actions">
                 @if (shell.CanManage)
                 {
@@ -82,7 +85,7 @@
             <div class="kpi-body">
                 <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Section Bulletins</p>
                 <p class="kpi-value"><span id="kpiPinned">@Model.PinnedCount</span> Pinned <span class="sep" aria-hidden="true">·</span> <span id="kpiUrgent">@Model.UrgentCount</span> Urgent</p>
-                <p class="kpi-sub">Active BSCS 2-5 announcements</p>
+                <p class="kpi-sub">Active @sectionName announcements</p>
                 <span class="kpi-cue">View all
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </span>
@@ -112,7 +115,7 @@
                 <div class="kpi-body">
                     <p class="kpi-label"><span class="dot dot--red" aria-hidden="true"></span>Pending Approvals</p>
                     <p class="kpi-value">@shell.PendingApprovals Pending Approvals</p>
-                    <p class="kpi-sub">New BSCS 2-5 account requests</p>
+                    <p class="kpi-sub">New @sectionName account requests</p>
                     <span class="kpi-cue">Review
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </span>
@@ -129,7 +132,7 @@
                 <div class="kpi-body">
                     <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Enrollment Standing</p>
                     <p class="kpi-value">@Model.EnrollmentStatus <span class="sep" aria-hidden="true">·</span> @Model.EnrolledSubjectCount/@Model.TotalSubjectCount Subjects</p>
-                    <p class="kpi-sub">BSCS 2-5 Enrollment Standing</p>
+                    <p class="kpi-sub">@sectionName Enrollment Standing</p>
                     <span class="kpi-cue">View details
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </span>
@@ -172,7 +175,7 @@
                 <h3 class="empty-title">No announcements posted yet</h3>
                 @if (shell.CanManage)
                 {
-                    <p class="empty-text">Click 'Post Announcement' above to share the first BSCS 2-5 update.</p>
+                    <p class="empty-text">Click 'Post Announcement' above to share the first @sectionName update.</p>
                     <a class="btn btn-solid" href="/Announcements" data-action="post">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                         Post Announcement
@@ -270,7 +273,7 @@
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
                         </div>
                         <h3 class="empty-title">No classes scheduled today</h3>
-                        <p class="empty-text">Open <a class="link-more" href="/Calendar">View Calendar</a> to check your full weekly BSCS 2-5 timetable.</p>
+                        <p class="empty-text">Open <a class="link-more" href="/Calendar">View Calendar</a> to check your full weekly @sectionName timetable.</p>
                     </div>
                 }
             </section>
@@ -292,7 +295,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                 </button>
             </div>
-            <h2 class="modal-title" id="enrollTitle">Your BSCS 2-5 enrollment</h2>
+            <h2 class="modal-title" id="enrollTitle">Your @sectionName enrollment</h2>
             <p class="modal-meta">You are enrolled in these subjects. Announcements and deadlines are filtered to match.</p>
             <ul class="subject-list">
                 @foreach (var code in Model.EnrolledSubjects)

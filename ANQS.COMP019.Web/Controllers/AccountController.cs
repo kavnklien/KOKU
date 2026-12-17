@@ -1,18 +1,13 @@
-﻿using System.Text.RegularExpressions;
-using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models;
-using ANQS.COMP019.Web.Models.Entities;
+using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ANQS.COMP019.Web.Controllers
 {
     public class AccountController(
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        RoleManager<IdentityRole> roleManager) : Controller
+        IAccountService accountService,
+        IUserShellService userShellService) : Controller
     {
         // GET: /Account/Login
         [HttpGet]
@@ -21,6 +16,11 @@ namespace ANQS.COMP019.Web.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
+                if (User.HasClaim("MustChangePassword", bool.TrueString))
+                {
+                    return RedirectToAction(nameof(ChangePassword));
+                }
+
                 return RedirectToAction("Index", "Home");
             }
 
@@ -41,51 +41,58 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            var studentId = model.StudentNumber.Trim().ToUpperInvariant();
-            var user = await userManager.Users.FirstOrDefaultAsync(u => u.StudentID == studentId);
+            var result = await accountService.LoginAsync(model);
 
-            if (user is null)
+            switch (result.Outcome)
             {
-                TempData["AuthError"] = true;
-                return View(model);
+                case LoginOutcome.Success:
+                    if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    {
+                        return LocalRedirect(returnUrl);
+                    }
+
+                    return RedirectToAction("Index", "Home");
+
+                case LoginOutcome.MustChangePassword:
+                    TempData["ForcePasswordChange"] = true;
+                    return RedirectToAction(nameof(ChangePassword));
+
+                case LoginOutcome.Unapproved:
+                    TempData["UnapprovedWarning"] = true;
+                    return View(model);
+
+                case LoginOutcome.LockedOut:
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Too many failed login attempts. Please try again in 5 minutes.");
+                    TempData["AuthError"] = true;
+                    return View(model);
+
+                default:
+                    TempData["AuthError"] = true;
+                    return View(model);
             }
-
-            var checkResult = await signInManager.CheckPasswordSignInAsync(
-                user,
-                model.Password,
-                lockoutOnFailure: true);
-
-            if (!checkResult.Succeeded)
-            {
-                TempData["AuthError"] = true;
-                return View(model);
-            }
-
-            if (!user.IsApproved ||
-                !string.Equals(
-                    user.AccountStatus,
-                    "ACTIVE",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                TempData["UnapprovedWarning"] = true;
-                return View(model);
-            }
-
-            await signInManager.SignInAsync(user, isPersistent: false);
-
-            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-            {
-                return LocalRedirect(returnUrl);
-            }
-
-            return RedirectToAction("Index", "Home");
         }
 
         // GET: /Account/Register
         [HttpGet]
-        public IActionResult Register()
+        [AllowAnonymous]
+        public async Task<IActionResult> Register()
         {
-            return View(new RegisterViewModel());
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.HasClaim("MustChangePassword", bool.TrueString))
+                {
+                    return RedirectToAction(nameof(ChangePassword));
+                }
+
+                return RedirectToAction("Index", "Home");
+            }
+
+            return View(new RegisterViewModel
+            {
+                AvailableSubjects = await accountService.GetAvailableSubjectsAsync()
+            });
         }
 
         // POST: /Account/Register
@@ -96,121 +103,84 @@ namespace ANQS.COMP019.Web.Controllers
         {
             if (!ModelState.IsValid)
             {
+                model.AvailableSubjects = await accountService.GetAvailableSubjectsAsync();
                 return View(model);
             }
 
-            var studentId = model.StudentNumber;
-            var exists = await userManager.Users.AnyAsync(u => u.StudentID == studentId);
-
-            if (exists)
+            var result = await accountService.RegisterAsync(model);
+            if (!result.Succeeded)
             {
-                ModelState.AddModelError(
-                    nameof(model.StudentNumber),
-                    "This Student Number is already registered.");
-                return View(model);
-            }
-
-            // ASP.NET Identity requires a unique non-empty UserName on creation; default to StudentID until customized later.
-            var initialUserName = await userManager.Users.AnyAsync(u => u.UserName == studentId)
-                ? $"{studentId}-{Guid.NewGuid():N}"
-                : studentId;
-
-            var user = new ApplicationUser
-            {
-                UserName = initialUserName,
-                StudentID = studentId,
-                FirstName = model.FirstName,
-                LastName = model.LastName,
-                AccountStatus = "PENDING"
-            };
-
-            var createResult = await userManager.CreateAsync(user, model.Password);
-            if (!createResult.Succeeded)
-            {
-                foreach (var error in createResult.Errors)
+                var key = result.DuplicateField ?? string.Empty;
+                foreach (var error in result.Errors ?? ["Registration could not be completed."])
                 {
-                    ModelState.AddModelError(string.Empty, error.Description);
+                    ModelState.AddModelError(key, error);
                 }
 
+                model.AvailableSubjects = await accountService.GetAvailableSubjectsAsync();
                 return View(model);
             }
 
-            if (!await roleManager.RoleExistsAsync(Roles.Student))
-            {
-                await roleManager.CreateAsync(new IdentityRole(Roles.Student));
-            }
-
-            var roleResult = await userManager.AddToRoleAsync(user, Roles.Student);
-            if (!roleResult.Succeeded)
-            {
-                foreach (var error in roleResult.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-
-                return View(model);
-            }
-
-            // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml
+            // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml.
             TempData["PendingFirstName"] = model.FirstName;
-            TempData["PendingStudentNumber"] = studentId;
+            TempData["PendingStudentNumber"] = model.StudentNumber;
 
             return RedirectToAction(nameof(Login));
         }
 
-        // PREVIEW STUBS (localhost testing only):
-        //   Voluntary mode: /Account/ChangePassword
-        //   Forced mode:    /Account/ChangePassword?forced=true
-
-        // TODO(Identity): add [Authorize] to both ChangePassword actions once ready to wire.
-        // TODO(Identity): set ViewData["Shell"] (UserShell) here so the sidebar shows the real signed-in user.
+        // GET: /Account/ChangePassword
         [HttpGet]
-        public IActionResult ChangePassword(bool forced = false)
+        [Authorize]
+        public async Task<IActionResult> ChangePassword()
         {
-            // TODO(Identity): ignore the "forced" query param and derive IsForcedReset from
-            //                 the signed-in user's MustChangePassword flag instead.
-            return View(new ChangePasswordViewModel { IsForcedReset = forced });
+            var user = await accountService.GetUserByPrincipalAsync(User);
+            if (user is null)
+            {
+                await accountService.LogoutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
+            return View(new ChangePasswordViewModel
+            {
+                IsForcedReset = user.MustChangePassword
+            });
         }
 
-        // TODO(Identity): add [Authorize] once ready to wire.
+        // POST: /Account/ChangePassword
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken]
-        public IActionResult ChangePassword(ChangePasswordViewModel model)
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
         {
-            // Server-side mirror of the 5 Register rules (client checks are only UX).
-            // NOTE: Register and the Identity password options/validator must enforce this exact same rule set.
-            // Whitespace does NOT count as a special character, but Identity's RequireNonAlphanumeric accepts it,
-            // so mirror this rule in a custom IPasswordValidator<ApplicationUser> when wiring Identity.
-            if (!string.IsNullOrEmpty(model.NewPassword) &&
-                (!Regex.IsMatch(model.NewPassword, "[A-Z]") ||
-                 !Regex.IsMatch(model.NewPassword, "[a-z]") ||
-                 !Regex.IsMatch(model.NewPassword, @"\d") ||
-                 !Regex.IsMatch(model.NewPassword, @"[^A-Za-z0-9\s]")))
+            var user = await accountService.GetUserByPrincipalAsync(User);
+            if (user is null)
             {
-                ModelState.AddModelError(nameof(model.NewPassword),
-                    "Password must include an uppercase letter, a lowercase letter, a number, and a special character.");
+                await accountService.LogoutAsync();
+                return RedirectToAction(nameof(Login));
             }
 
-            if (!string.IsNullOrEmpty(model.NewPassword) && model.NewPassword == model.CurrentPassword)
-            {
-                ModelState.AddModelError(nameof(model.NewPassword),
-                    "New password must be different from your current one.");
-            }
+            var wasForced = user.MustChangePassword;
+            model.IsForcedReset = wasForced;
+            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
 
             if (!ModelState.IsValid)
             {
-                return View(model); // password fields are intentionally not repopulated
+                return View(model);
             }
 
-            // TODO(Identity): var user = await userManager.GetUserAsync(User);
-            // TODO(Identity): if (user is null) return RedirectToAction(nameof(Login));
-            // TODO(Identity): var result = await userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
-            // TODO(Identity): if (!result.Succeeded) { foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description); return View(model); }
-            // TODO(Identity): user.MustChangePassword = false; await userManager.UpdateAsync(user);
-            // TODO(Identity): await signInManager.RefreshSignInAsync(user);
-            // TODO(Identity): decide forced vs voluntary from user.MustChangePassword, not model.IsForcedReset (hidden field is client-controlled).
+            var result = await accountService.ChangePasswordAsync(user.Id, model);
+            if (!result.Succeeded)
+            {
+                var key = result.ErrorField ?? string.Empty;
+                foreach (var error in result.Errors ?? ["Password could not be updated."])
+                {
+                    ModelState.AddModelError(key, error);
+                }
 
-            if (model.IsForcedReset)
+                return View(model);
+            }
+
+            if (wasForced)
             {
                 return RedirectToAction("Index", "Home");
             }
@@ -221,10 +191,11 @@ namespace ANQS.COMP019.Web.Controllers
 
         // POST: /Account/Logout
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
-            await signInManager.SignOutAsync();
+            await accountService.LogoutAsync();
             return RedirectToAction(nameof(Login));
         }
 

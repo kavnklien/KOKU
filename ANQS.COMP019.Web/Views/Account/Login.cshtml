@@ -1,7 +1,10 @@
 ﻿@model ANQS.COMP019.Web.Models.LoginViewModel
+@inject Microsoft.Extensions.Options.IOptions<ANQS.COMP019.Web.Models.KokuAppOptions> AppOptions
 @{
     Layout = null;
     ViewData["Title"] = "Sign in";
+    var sectionName = AppOptions.Value.SectionName;
+    var institution = AppOptions.Value.Institution;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -106,11 +109,11 @@
                 </form>
 
                 <p class="foot">New to KOKU? <a class="link" asp-action="Register">Create an account</a></p>
-                <p class="note">BSCS 2-5 Exclusive &middot; New accounts require Class President approval</p>
+                <p class="note">@sectionName Exclusive &middot; New accounts require Class President approval</p>
             </section>
         </main>
 
-        <div class="panel-bottom">&copy; 2026 KOKU. Built for BSCS 2-5, PUP.</div>
+        <div class="panel-bottom">&copy; 2026 KOKU. Built for @sectionName, @institution.</div>
     </div>
 </div>
 @* PENDING-MODAL-START *@
@@ -121,7 +124,7 @@
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pendingTitle" aria-describedby="pendingDesc">
             <div class="modal-badge" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
             <h2 id="pendingTitle">Account Request Submitted!</h2>
-            <p id="pendingDesc">Hi <strong>@pendingFirstName</strong>, your BSCS 2-5 account (<strong>@pendingStudentNumber</strong>) is now pending Class President approval. You can sign in once your account is verified.</p>
+            <p id="pendingDesc">Hi <strong>@pendingFirstName</strong>, your @sectionName account (<strong>@pendingStudentNumber</strong>) is now pending Class President approval. You can sign in once your account is verified.</p>
             <button type="button" class="btn-primary" id="pendingClose">Got it, back to Sign In</button>
         </div>
     </div>
@@ -132,7 +135,7 @@
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="forgotTitle" aria-describedby="forgotDesc">
             <div class="modal-badge" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/></svg></div>
             <h2 id="forgotTitle">Password Reset Assistance</h2>
-            <p id="forgotDesc">Need a password reset? Reach out to your Class President or a BSCS 2-5 Class Officer to verify your identity and reset your KOKU account credentials.</p>
+            <p id="forgotDesc">Need a password reset? Reach out to your Class President or a @sectionName Class Officer to verify your identity and reset your KOKU account credentials.</p>
             <button type="button" class="btn-primary" id="forgotClose">Got it</button>
         </div>
     </div>

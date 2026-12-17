@@ -1,76 +1,75 @@
-﻿using ANQS.COMP019.Web.Models;
+﻿using System.Security.Claims;
+using ANQS.COMP019.Web.Data;
+using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ANQS.COMP019.Web.Controllers;
 
-// TODO: add [Authorize(Roles = "Admin,Officer")] once ASP.NET Core Identity is wired. The Student redirect below
-// is a server-side check, but real authorization must come from Identity role claims.
-//
-// TODO (backend handoff): every mutation endpoint added here (approve, reject, assign/remove officer, reset password)
-// must carry [Authorize(Roles = "Admin")] and [ValidateAntiForgeryToken], and re-check the caller's role server-side.
-// Index stays read-only and open to Admin and Officer.
-public class RosterController : Controller
+[Authorize(Policy = "ActiveUser")]
+public class RosterController(
+    IUserShellService userShellService,
+    IAdminService adminService) : Controller
 {
-    // Release / production default: least privilege.
-    private UserShell _shell = UserShell.ForRole(UserRole.Student);
+    private UserShell _shell = new();
 
 #if DEBUG
     private const string RoleCookie = "koku_role";
 #endif
 
-    public override void OnActionExecuting(ActionExecutingContext context)
+    public override async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next)
     {
+        _shell = await userShellService.BuildShellAsync(User);
+
 #if DEBUG
-        // DEV ONLY: same ?role=Admin|Officer|Student preview resolver as HomeController. Compiled out of
-        // Release builds, so roles cannot be switched via the URL in production. In production,
-        // authorization is enforced server-side by ASP.NET Core Identity role claims
-        // ([Authorize(Roles = "Admin,Officer")]), and UserShell is built from the signed-in user's claims.
+        // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
         if (IsLocalHost())
         {
-            var role = UserRole.Admin;
-
             if (TryParseRole(Request.Query["role"].ToString(), out var requested))
             {
-                role = requested;
-                Response.Cookies.Append(RoleCookie, role.ToString(), new CookieOptions
+                Response.Cookies.Append(RoleCookie, requested.ToString(), new CookieOptions
                 {
                     HttpOnly = true,
                     IsEssential = true,
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UtcNow.AddDays(1)
                 });
+                _shell = UserShell.ForRole(requested);
             }
-            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) && TryParseRole(saved, out var remembered))
+            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
+                     TryParseRole(saved, out var remembered))
             {
-                role = remembered;
+                _shell = UserShell.ForRole(remembered);
             }
-
-            _shell = UserShell.ForRole(role);
         }
 #endif
 
         ViewData["Shell"] = _shell;
-        base.OnActionExecuting(context);
+        await next();
     }
 
     // GET /Roster, /Roster/Index, /Roster?filter=pending
-    // Explicit routes: the default route's action default is "Login", so plain /Roster would 404 without them.
     [HttpGet("/Roster")]
     [HttpGet("/Roster/Index")]
-    public IActionResult Index(string? filter)
+    public async Task<IActionResult> Index(string? filter)
     {
-        // Students never see the roster (matches the sidebar rule). Redirect instead of showing an error page.
-        if (_shell.Role == UserRole.Student)
+        // Enforce server-side Identity roles (Admin or Officer only), plus shell preview guard.
+        if ((!User.IsInRole(Roles.Admin) && !User.IsInRole(Roles.Officer)) ||
+            _shell.Role == UserRole.Student)
+        {
             return RedirectToAction("Index", "Home");
+        }
 
         ViewData["Active"] = "Roster";
         ViewData["Title"] = "Section Roster";
 
-        // TODO: Replace CreateMock with live KokuDb / UserManager<ApplicationUser> queries.
-        // Officers must only ever receive Full Name, Role, and Enrollment Standing (RA 10173): keep that
-        // redaction in the query/projection, not just in the view.
-        return View(RosterViewModel.CreateMock(_shell, filter));
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var model = await adminService.GetRosterAsync(_shell, currentUserId, filter);
+        return View(model);
     }
 
 #if DEBUG
