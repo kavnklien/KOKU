@@ -53,9 +53,10 @@ public class HomeController : Controller
 
     public IActionResult Index()
     {
-        // TODO: Replace CreateMock with live KokuDb queries once backend wiring is complete.
-        // Everything on the dashboard (announcements, deadlines, schedule, counts) is sample data until then.
-        return View(DashboardViewModel.CreateMock(_shell));
+        // TODO: Replace AnnouncementSeedStore / CreateMock with live KokuDb queries once backend wiring is complete.
+        // Mirror the same RBAC rule on every mutation endpoint: Admin can Pin/Edit/Delete any announcement;
+        // Officer can only Pin/Edit/Delete their own posts (never Admin-authored posts).
+        return View(DashboardViewModel.CreateMock(_shell, DateTimeOffset.Now));
     }
 
     public IActionResult Privacy() => View();
