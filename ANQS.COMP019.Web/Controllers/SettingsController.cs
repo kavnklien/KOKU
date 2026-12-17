@@ -13,7 +13,8 @@ public sealed class SettingsController(
     IUserShellService userShellService) : Controller
 {
     // GET: /Settings
-    [HttpGet]
+    [HttpGet("/Settings")]
+    [HttpGet("/Settings/Index")]
     public async Task<IActionResult> Index()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

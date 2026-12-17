@@ -12,7 +12,8 @@ public sealed class SubjectsController(
     IUserShellService userShellService) : Controller
 {
     // GET: /Subjects
-    [HttpGet]
+    [HttpGet("/Subjects")]
+    [HttpGet("/Subjects/Index")]
     public async Task<IActionResult> Index()
     {
         var shell = await userShellService.BuildShellAsync(User);
