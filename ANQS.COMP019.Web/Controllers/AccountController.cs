@@ -1,11 +1,13 @@
-﻿using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ANQS.COMP019.Web.Controllers
 {
-    public class AccountController(IAccountService accountService) : Controller
+    public class AccountController(
+        IAccountService accountService,
+        IUserShellService userShellService) : Controller
     {
         // GET: /Account/Login
         [HttpGet]
@@ -137,9 +139,10 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction(nameof(Login));
             }
 
+            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
             return View(new ChangePasswordViewModel
             {
-                IsForced = user.MustChangePassword
+                IsForcedReset = user.MustChangePassword
             });
         }
 
@@ -156,7 +159,9 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction(nameof(Login));
             }
 
-            model.IsForced = user.MustChangePassword;
+            var wasForced = user.MustChangePassword;
+            model.IsForcedReset = wasForced;
+            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
 
             if (!ModelState.IsValid)
             {
@@ -166,10 +171,7 @@ namespace ANQS.COMP019.Web.Controllers
             var result = await accountService.ChangePasswordAsync(user.Id, model);
             if (!result.Succeeded)
             {
-                var key = result.SameAsCurrentPassword
-                    ? nameof(model.NewPassword)
-                    : string.Empty;
-
+                var key = result.ErrorField ?? string.Empty;
                 foreach (var error in result.Errors ?? ["Password could not be updated."])
                 {
                     ModelState.AddModelError(key, error);
@@ -178,10 +180,13 @@ namespace ANQS.COMP019.Web.Controllers
                 return View(model);
             }
 
-            TempData["PasswordChangedSuccess"] = true;
-            TempData["StatusMessage"] = "Your password has been updated.";
+            if (wasForced)
+            {
+                return RedirectToAction("Index", "Home");
+            }
 
-            return RedirectToAction("Index", "Home");
+            TempData["PasswordChanged"] = "Your password has been updated successfully.";
+            return RedirectToAction(nameof(ChangePassword));
         }
 
         // POST: /Account/Logout

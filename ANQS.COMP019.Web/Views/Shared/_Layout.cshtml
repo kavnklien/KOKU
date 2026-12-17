@@ -10,13 +10,17 @@
     var sectionName = AppOptions.Value.SectionName;
     var today = KokuTime.ManilaNow(TimeProvider);
 
+    // Locked-down shell for the forced password reset (set by the view via ViewData["MinimalShell"]).
+    var minimal = ViewData["MinimalShell"] is true;
+
     // Preview switcher: Debug builds AND a local host only. Never rendered in Release or on a deployed host.
     var showRolePreview = false;
 #if DEBUG
     var host = Context.Request.Host.Host;
     showRolePreview = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1";
 #endif
-
+    // The ?role= links would also drop the forced-reset state, so never show them in the minimal shell.
+    showRolePreview &= !minimal;
 }
 @*
     DEV ONLY: the PREVIEW switcher (?role=Admin|Officer|Student) below is compiled in for Debug builds on localhost
@@ -24,6 +28,14 @@
     authorization is enforced server-side by ASP.NET Core Identity role claims ([Authorize(Roles = "...")] on
     controllers/actions and policy checks in handlers). Hiding a link never protects a page: the Roster
     controller must carry [Authorize(Roles = "Admin,Officer")] itself.
+*@
+@*
+    MINIMAL SHELL (UI ONLY): when ViewData["MinimalShell"] is true (forced password reset), the whole sidebar,
+    sidebar toggle, bell and brand link are not rendered. Only the static KOKU brand, a small user chip and a
+    Log Out button (POST form) remain in the topbar. This is cosmetic. Real enforcement MUST be handled
+    server-side: once Identity wiring is finished, a filter/middleware must redirect every request from a user
+    with ApplicationUser.MustChangePassword == true to Account/ChangePassword (allowing only ChangePassword and
+    Logout). Hiding links never blocks direct URL access.
 *@
 <!DOCTYPE html>
 <html lang="en">
@@ -36,17 +48,28 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/koku-app.css" asp-append-version="true" />
 </head>
-<body class="app">
+<body class="app@(minimal ? " app--minimal" : "")">
     <header class="topbar">
-        <button type="button" class="icon-btn" id="navToggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-        </button>
+        @if (!minimal)
+        {
+            <button type="button" class="icon-btn" id="navToggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
 
-        <a class="brand" asp-controller="Home" asp-action="Index" aria-label="KOKU home">
-            <img src="~/images/koku-mascot.png" alt="" height="34" />
-            <span class="brand-name">KOKU</span>
-            <span class="brand-tag">@sectionName</span>
-        </a>
+            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="KOKU home">
+                <img src="~/images/koku-mascot.png" alt="" height="34" />
+                <span class="brand-name">KOKU</span>
+                <span class="brand-tag">@sectionName</span>
+            </a>
+        }
+        else
+        {
+            <div class="brand brand--static">
+                <img src="~/images/koku-mascot.png" alt="" height="34" />
+                <span class="brand-name">KOKU</span>
+                <span class="brand-tag">@sectionName</span>
+            </div>
+        }
 
         <div class="date-pill">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
@@ -65,68 +88,91 @@
             </nav>
         }
 
-        <button type="button" class="icon-btn bell" aria-label="Notifications, unread">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-            <span class="bell-dot" aria-hidden="true"></span>
-        </button>
-    </header>
-
-    <div class="scrim" id="scrim"></div>
-
-    <aside class="sidebar" id="sidebar" aria-label="Primary">
-        <div class="profile">
-            <div class="avatar" aria-hidden="true">@shell.Initials</div>
-            <div class="profile-info">
-                <div class="profile-name">@shell.FullName</div>
-                <span class="role-pill role-@shell.RoleCss">@shell.RoleLabel</span>
-                <div class="profile-id">@shell.StudentNumber</div>
+        @if (!minimal)
+        {
+            <button type="button" class="icon-btn bell" aria-label="Notifications, unread">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+                <span class="bell-dot" aria-hidden="true"></span>
+            </button>
+        }
+        else
+        {
+            @* Minimal shell: no sidebar, so the user chip + Log Out live on the right side of the topbar. *@
+            <div class="topbar-user" title="@shell.FullName">
+                <span class="topbar-user-avatar" aria-hidden="true">@shell.Initials</span>
+                <span class="topbar-user-name">@shell.FullName</span>
             </div>
-        </div>
 
-        <div class="nav-section">
-            <p class="nav-heading">NAVIGATION</p>
-            <nav class="nav-list">
-                <a class="nav-item @(active == "Dashboard" ? "is-active" : "")" asp-controller="Home" asp-action="Index" aria-current="@(active == "Dashboard" ? "page" : null)">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></svg>
-                    <span>Dashboard</span>
-                </a>
-                <a class="nav-item @(active == "Announcements" ? "is-active" : "")" href="/Announcements" aria-current="@(active == "Announcements" ? "page" : null)">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
-                    <span>Announcements</span>
-                    <span class="nav-badge">@shell.AnnouncementBadge</span>
-                </a>
-                <a class="nav-item @(active == "Calendar" ? "is-active" : "")" href="/Calendar" aria-current="@(active == "Calendar" ? "page" : null)">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></svg>
-                    <span>Calendar &amp; Tasks</span>
-                </a>
-                @* Section Roster: Admin and Officer only. Admin also sees the pending approvals badge. *@
-                @if (shell.Role != UserRole.Student)
-                {
-                    <a class="nav-item @(active == "Roster" ? "is-active" : "")" href="/Roster" aria-current="@(active == "Roster" ? "page" : null)">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.4 3.2-5.2 6.5-5.2s5.7 1.8 6.5 5.2" /><path d="M16 5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.7.7 2.7 2.3 3 5.2" /></svg>
-                        <span>Section Roster</span>
-                        @if (shell.IsAdmin && shell.PendingApprovals > 0)
-                        {
-                            <span class="nav-badge nav-badge--alert" id="navPendingBadge" aria-label="@shell.PendingApprovals pending approvals">@shell.PendingApprovals</span>
-                        }
-                    </a>
-                }
-            </nav>
-        </div>
-
-        <div class="sidebar-foot">
-            <a class="nav-item @(active == "Settings" ? "is-active" : "")" href="/Settings" aria-current="@(active == "Settings" ? "page" : null)">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
-                <span>Settings</span>
-            </a>
-            <form asp-controller="Account" asp-action="Logout" method="post" class="nav-logout-form">
-                <button type="submit" class="nav-item nav-item--btn">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
-                    <span>Log Out</span>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="topbar-logout-form">
+                <button type="submit" class="topbar-logout" aria-label="Log Out">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+                    <span class="topbar-logout-label">Log Out</span>
                 </button>
             </form>
-        </div>
-    </aside>
+        }
+    </header>
+
+    @if (!minimal)
+    {
+        <div class="scrim" id="scrim"></div>
+
+        <aside class="sidebar" id="sidebar" aria-label="Primary">
+            <div class="profile">
+                <div class="avatar" aria-hidden="true">@shell.Initials</div>
+                <div class="profile-info">
+                    <div class="profile-name">@shell.FullName</div>
+                    <span class="role-pill role-@shell.RoleCss">@shell.RoleLabel</span>
+                    <div class="profile-id">@shell.StudentNumber</div>
+                </div>
+            </div>
+
+            <div class="nav-section">
+                <p class="nav-heading">NAVIGATION</p>
+                <nav class="nav-list">
+                    <a class="nav-item @(active == "Dashboard" ? "is-active" : "")" asp-controller="Home" asp-action="Index" aria-current="@(active == "Dashboard" ? "page" : null)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></svg>
+                        <span>Dashboard</span>
+                    </a>
+                    <a class="nav-item @(active == "Announcements" ? "is-active" : "")" href="/Announcements" aria-current="@(active == "Announcements" ? "page" : null)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+                        <span>Announcements</span>
+                        <span class="nav-badge">@shell.AnnouncementBadge</span>
+                    </a>
+                    <a class="nav-item @(active == "Calendar" ? "is-active" : "")" href="/Calendar" aria-current="@(active == "Calendar" ? "page" : null)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></svg>
+                        <span>Calendar &amp; Tasks</span>
+                    </a>
+                    @* Section Roster: Admin and Officer only. Admin also sees the pending approvals badge. *@
+                    @if (shell.Role != UserRole.Student)
+                    {
+                        <a class="nav-item @(active == "Roster" ? "is-active" : "")" href="/Roster" aria-current="@(active == "Roster" ? "page" : null)">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.4 3.2-5.2 6.5-5.2s5.7 1.8 6.5 5.2" /><path d="M16 5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.7.7 2.7 2.3 3 5.2" /></svg>
+                            <span>Section Roster</span>
+                            @if (shell.IsAdmin && shell.PendingApprovals > 0)
+                            {
+                                <span class="nav-badge nav-badge--alert" id="navPendingBadge" aria-label="@shell.PendingApprovals pending approvals">@shell.PendingApprovals</span>
+                            }
+                        </a>
+                    }
+                </nav>
+            </div>
+
+            <div class="sidebar-foot">
+                <a class="nav-item @(active == "Settings" ? "is-active" : "")" href="/Settings" aria-current="@(active == "Settings" ? "page" : null)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+                    <span>Settings</span>
+                </a>
+
+                @* POST form: the Form Tag Helper emits the anti-forgery token for method="post" automatically. *@
+                <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form">
+                    <button type="submit" class="nav-item nav-item--button">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+                        <span>Log Out</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+    }
 
     <main class="content" id="main">
         @RenderBody()
@@ -139,8 +185,10 @@
                 const scrim = document.getElementById('scrim');
                 const mq = window.matchMedia('(max-width: 900px)');
                 const KEY = 'koku.nav.collapsed';
+                const minimal = body.classList.contains('app--minimal');
 
-                try { if (localStorage.getItem(KEY) === '1') body.classList.add('nav-collapsed'); } catch (e) { }
+                // The minimal shell has no sidebar, so never apply the saved collapsed state there.
+                try { if (!minimal && localStorage.getItem(KEY) === '1') body.classList.add('nav-collapsed'); } catch (e) { }
 
                 function sync() {
                     const open = mq.matches ? body.classList.contains('nav-open') : !body.classList.contains('nav-collapsed');

@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ANQS.COMP019.Web.Models;
 
-/// <summary>
-/// View model for voluntary password changes and forced temporary-password resets.
-/// </summary>
 public class ChangePasswordViewModel
 {
     [Required(ErrorMessage = "Enter your current password.")]
@@ -13,17 +10,20 @@ public class ChangePasswordViewModel
     public string CurrentPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter a new password.")]
+    [MinLength(8, ErrorMessage = "Password must be at least 8 characters.")]
     [StringLength(100, ErrorMessage = "Password must be 100 characters or fewer.")]
-    [PasswordRules]
     [DataType(DataType.Password)]
     [Display(Name = "New Password")]
     public string NewPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Confirm your new password.")]
-    [DataType(DataType.Password)]
     [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+    [DataType(DataType.Password)]
     [Display(Name = "Confirm New Password")]
-    public string ConfirmNewPassword { get; set; } = string.Empty;
+    public string ConfirmPassword { get; set; } = string.Empty;
 
-    public bool IsForced { get; set; }
+    /// <summary>
+    /// True when the user was redirected here after an Admin temporary password reset.
+    /// </summary>
+    public bool IsForcedReset { get; set; }
 }

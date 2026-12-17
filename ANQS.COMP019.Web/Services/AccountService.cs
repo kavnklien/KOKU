@@ -201,13 +201,24 @@ public class AccountService(
                 Errors: ["User account could not be found."]);
         }
 
-        if (user.MustChangePassword &&
-            string.Equals(model.CurrentPassword, model.NewPassword, StringComparison.Ordinal))
+        if (!HasRequiredComplexity(model.NewPassword))
         {
             return new ChangePasswordResult(
                 Succeeded: false,
-                SameAsCurrentPassword: true,
-                Errors: ["Your new password must be different from your temporary password."]);
+                ErrorField: nameof(model.NewPassword),
+                Errors: ["Password must include an uppercase letter, a lowercase letter, a number, and a special character."]);
+        }
+
+        if (string.Equals(model.CurrentPassword, model.NewPassword, StringComparison.Ordinal))
+        {
+            var message = user.MustChangePassword
+                ? "New password must be different from your temporary password."
+                : "New password must be different from your current one.";
+
+            return new ChangePasswordResult(
+                Succeeded: false,
+                ErrorField: nameof(model.NewPassword),
+                Errors: [message]);
         }
 
         var changeResult = await userManager.ChangePasswordAsync(
@@ -264,4 +275,12 @@ public class AccountService(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    private static bool HasRequiredComplexity(string password) =>
+        !string.IsNullOrEmpty(password) &&
+        password.Length >= 8 &&
+        password.Any(char.IsAsciiLetterUpper) &&
+        password.Any(char.IsAsciiLetterLower) &&
+        password.Any(char.IsAsciiDigit) &&
+        password.Any(c => !char.IsAsciiLetterOrDigit(c) && !char.IsWhiteSpace(c));
 }

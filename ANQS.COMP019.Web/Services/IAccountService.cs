@@ -22,7 +22,7 @@ public sealed record RegisterResult(
 
 public sealed record ChangePasswordResult(
     bool Succeeded,
-    bool SameAsCurrentPassword = false,
+    string? ErrorField = null,
     IReadOnlyList<string>? Errors = null);
 
 /// <summary>
