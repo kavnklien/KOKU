@@ -103,7 +103,7 @@
                         <span>Section Roster</span>
                         @if (shell.IsAdmin && shell.PendingApprovals > 0)
                         {
-                            <span class="nav-badge nav-badge--alert" aria-label="@shell.PendingApprovals pending approvals">@shell.PendingApprovals</span>
+                            <span class="nav-badge nav-badge--alert" id="navPendingBadge" aria-label="@shell.PendingApprovals pending approvals">@shell.PendingApprovals</span>
                         }
                     </a>
                 }
