@@ -116,23 +116,65 @@
 
         var CAN_MANAGE = !!cfg.canManage;
         var ME = {
+            id: (cfg.me && cfg.me.id) || '',
             name: (cfg.me && cfg.me.name) || '',
             role: (cfg.me && cfg.me.role) || 'Student'
         };
         var items = Array.isArray(cfg.items) ? cfg.items.slice() : [];
 
-        // RBAC permission helper (must be mirrored server-side in [HttpPost] endpoints):
+        // RBAC permission helper (mirrored server-side in AnnouncementService / [HttpPost] endpoints):
         // - Admin can Pin / Edit / Delete / Extend any announcement.
         // - Officer can only Pin / Edit / Delete / Extend their own posts (never Admin-authored posts).
         // - Student has read-only access.
         function canManageItem(item) {
             if (!CAN_MANAGE || !item) { return false; }
+            if (typeof item.canManage === 'boolean') { return item.canManage; }
             if (ME.role === 'Admin') { return true; }
             if (ME.role === 'Officer') {
                 if (String(item.role).toLowerCase() === 'admin') { return false; }
+                if (ME.id && item.authorId) { return item.authorId === ME.id; }
                 return String(item.author).trim().toLowerCase() === String(ME.name).trim().toLowerCase();
             }
             return false;
+        }
+
+        function getAntiForgeryToken() {
+            var tokenInput = document.querySelector('#annForm input[name="__RequestVerificationToken"]');
+            return tokenInput ? tokenInput.value : '';
+        }
+
+        async function postAnnouncementAction(url, params) {
+            var token = getAntiForgeryToken();
+            var body = new URLSearchParams();
+            Object.keys(params).forEach(function (k) {
+                var v = params[k];
+                if (v !== undefined && v !== null) {
+                    body.append(k, String(v));
+                }
+            });
+            if (token && !body.has('__RequestVerificationToken')) {
+                body.append('__RequestVerificationToken', token);
+            }
+
+            var response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: body.toString()
+            });
+
+            var data = null;
+            try { data = await response.json(); } catch (_) { data = null; }
+            if (!response.ok || !data || !data.ok) {
+                var err = new Error((data && data.error) || 'Could not save announcement changes.');
+                err.field = data && data.field;
+                throw err;
+            }
+            return data;
         }
 
         var state = { search: '', priority: 'all', tag: 'All', sort: 'newest' };
@@ -710,49 +752,47 @@
             return m + 1;
         }
 
-        function onSubmit(e) {
+        async function onSubmit(e) {
             e.preventDefault();
             if (!validate()) { return; }
-            // TODO: POST to Create/Edit with the anti-forgery token once the live endpoints exist.
+
             var expRaw = fExpiresAt.value.trim();
-            var expIso = expRaw ? new Date(expRaw).toISOString() : null;
-            var data = {
-                title: fTitle.value.trim(),
-                tag: fTag.value,
-                body: fBody.value.trim(),
-                urgent: form.elements['Priority'].value === 'Urgent',
-                pinned: fPin.checked,
-                expiresAt: expIso
+            var expIso = expRaw ? new Date(expRaw).toISOString() : '';
+            var url = editingId ? '/Announcements/Edit' : '/Announcements/Create';
+            var payload = {
+                Id: editingId || 0,
+                Title: fTitle.value.trim(),
+                Tag: fTag.value,
+                Body: fBody.value.trim(),
+                Priority: form.elements['Priority'].value,
+                IsPinned: fPin.checked ? 'true' : 'false',
+                ExpiresAt: expIso
             };
-            var msg;
-            if (editingId) {
-                var it = find(editingId);
-                if (!it || !canManageItem(it)) { closeOverlay(); return; }
-                it.title = data.title;
-                it.tag = data.tag;
-                it.body = data.body;
-                it.urgent = data.urgent;
-                it.pinned = data.pinned;
-                it.expiresAt = data.expiresAt;
-                msg = editingWasExpired ? 'Announcement reposted.' : 'Announcement updated.';
-            } else {
-                items.push({
-                    id: nextId(),
-                    title: data.title,
-                    body: data.body,
-                    tag: data.tag,
-                    pinned: data.pinned,
-                    urgent: data.urgent,
-                    author: ME.name,
-                    role: ME.role,
-                    ts: new Date().toISOString(),
-                    expiresAt: data.expiresAt
-                });
-                msg = 'Announcement posted.';
+
+            if (formSubmit) { formSubmit.disabled = true; }
+            try {
+                var res = await postAnnouncementAction(url, payload);
+                if (editingId) {
+                    var idx = items.findIndex(function (x) { return x.id === editingId; });
+                    if (idx >= 0 && res.item) { items[idx] = res.item; }
+                    else if (res.item) { items.unshift(res.item); }
+                } else if (res.item) {
+                    items.unshift(res.item);
+                }
+
+                render();
+                if (typeof res.activeCount === 'number') { updateSidebarBadge(res.activeCount); }
+                closeOverlay();
+                toast(res.message || (editingId ? 'Announcement updated.' : 'Announcement posted.'));
+            } catch (err) {
+                var field = err && err.field;
+                if (field === 'Title') { setError(fTitle, titleErr, err.message); fTitle.focus(); }
+                else if (field === 'Body') { setError(fBody, bodyErr, err.message); fBody.focus(); }
+                else if (field === 'ExpiresAt') { setError(fExpiresAt, expiresErr, err.message); fExpiresAt.focus(); }
+                else { toast((err && err.message) || 'Could not save announcement.'); }
+            } finally {
+                if (formSubmit) { formSubmit.disabled = false; }
             }
-            render();
-            closeOverlay();
-            toast(msg);
         }
 
         // ---- Delete modal ----
@@ -795,6 +835,20 @@
             render();
         }
 
+        async function togglePinItem(item) {
+            try {
+                var res = await postAnnouncementAction('/Announcements/TogglePin', { id: item.id });
+                var idx = items.findIndex(function (x) { return x.id === item.id; });
+                if (idx >= 0 && res.item) { items[idx] = res.item; }
+                render();
+                if (typeof res.activeCount === 'number') { updateSidebarBadge(res.activeCount); }
+                focusAction(item.id, 'pin');
+                toast(res.message || (item.pinned ? 'Announcement unpinned.' : 'Announcement pinned.'));
+            } catch (err) {
+                toast((err && err.message) || 'Could not update pin state.');
+            }
+        }
+
         function handleAction(action, item) {
             if (action === 'view' && item) { openView(item); }
             else if (action === 'post' && CAN_MANAGE) { openForm(null, false); }
@@ -803,13 +857,7 @@
             else if (action === 'edit') { openForm(item, false); }
             else if (action === 'extend') { openForm(item, true); }
             else if (action === 'delete') { openDelete(item); }
-            else if (action === 'pin') {
-                // TODO: POST TogglePin
-                item.pinned = !item.pinned;
-                render();
-                focusAction(item.id, 'pin');
-                toast(item.pinned ? 'Announcement pinned.' : 'Announcement unpinned.');
-            }
+            else if (action === 'pin') { togglePinItem(item); }
         }
 
         // ---- Wire events ----
@@ -919,17 +967,32 @@
                 }
             });
 
-            $('annDeleteConfirm').addEventListener('click', function () {
-                // TODO: POST Delete
-                var target = find(deleteId);
-                if (target && canManageItem(target)) {
-                    items = items.filter(function (x) { return x.id !== deleteId; });
-                    toast('Announcement deleted.');
-                }
-                deleteId = 0;
-                render();
-                closeOverlay();
-            });
+            var deleteConfirmBtn = $('annDeleteConfirm');
+            if (deleteConfirmBtn) {
+                deleteConfirmBtn.addEventListener('click', async function () {
+                    var target = find(deleteId);
+                    if (!target || !canManageItem(target)) {
+                        deleteId = 0;
+                        closeOverlay();
+                        return;
+                    }
+
+                    deleteConfirmBtn.disabled = true;
+                    try {
+                        var res = await postAnnouncementAction('/Announcements/Delete', { id: deleteId });
+                        items = items.filter(function (x) { return x.id !== deleteId; });
+                        render();
+                        if (typeof res.activeCount === 'number') { updateSidebarBadge(res.activeCount); }
+                        closeOverlay();
+                        toast(res.message || 'Announcement deleted.');
+                    } catch (err) {
+                        toast((err && err.message) || 'Could not delete announcement.');
+                    } finally {
+                        deleteConfirmBtn.disabled = false;
+                        deleteId = 0;
+                    }
+                });
+            }
         }
 
         render();

@@ -22,6 +22,16 @@ public static class KokuTime
         return TimeZoneInfo.ConvertTimeFromUtc(utc, ManilaZone);
     }
 
+    public static DateTime ConvertManilaLocalToUtc(DateTime localOrUnspecified) =>
+        localOrUnspecified.Kind switch
+        {
+            DateTimeKind.Utc => localOrUnspecified,
+            DateTimeKind.Local => localOrUnspecified.ToUniversalTime(),
+            _ => TimeZoneInfo.ConvertTimeToUtc(
+                DateTime.SpecifyKind(localOrUnspecified, DateTimeKind.Unspecified),
+                ManilaZone)
+        };
+
     private static TimeZoneInfo ResolveManilaZone()
     {
         try

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ namespace ANQS.COMP019.Web.Controllers;
 [Authorize(Policy = "ActiveUser")]
 public class HomeController(
     IUserShellService userShellService,
-    TimeProvider timeProvider) : Controller
+    TimeProvider timeProvider,
+    IAnnouncementService announcementService) : Controller
 {
     private UserShell _shell = new();
 
@@ -50,12 +52,32 @@ public class HomeController(
         await next();
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        // TODO: Replace AnnouncementSeedStore / CreateMock with live KokuDb queries once backend wiring is complete.
-        // Mirror the same RBAC rule on every mutation endpoint: Admin can Pin/Edit/Delete any announcement;
-        // Officer can only Pin/Edit/Delete their own posts (never Admin-authored posts).
-        return View(DashboardViewModel.CreateMock(_shell, KokuTime.ManilaNow(timeProvider)));
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var mock = DashboardViewModel.CreateMock(_shell, KokuTime.ManilaNow(timeProvider));
+        var live = await announcementService.GetDashboardDataAsync(userId, _shell.Role);
+
+        // Announcements, subject filters, and enrollment standing come from KokuDb;
+        // Deadlines, Schedule, and NextUp remain sample data until Calendar & To-Do services (#15) are wired.
+        var model = new DashboardViewModel
+        {
+            Shell = _shell,
+            CurrentUserId = userId,
+            NextUp = mock.NextUp,
+            SubjectFilters = live.SubjectFilters,
+            ModalSubjects = live.ModalSubjects,
+            Announcements = live.ActiveAnnouncements.ToList(),
+            Deadlines = mock.Deadlines,
+            Schedule = mock.Schedule,
+            CompletedTaskCount = mock.CompletedTaskCount,
+            EnrollmentStatus = live.EnrollmentStatus,
+            EnrolledSubjects = live.EnrolledSubjects,
+            EnrolledSubjectCount = live.EnrolledSubjects.Count,
+            TotalSubjectCount = live.TotalSubjectCount
+        };
+
+        return View(model);
     }
 
     [AllowAnonymous]

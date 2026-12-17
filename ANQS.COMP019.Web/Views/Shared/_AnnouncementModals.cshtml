@@ -1,4 +1,4 @@
-@model bool
+@model ANQS.COMP019.Web.Models.AnnouncementModalsViewModel
 @using ANQS.COMP019.Web.Models
 
 <div class="ann-toasts" id="annToasts" role="status" aria-live="polite"></div>
@@ -23,7 +23,7 @@
     </div>
 </div>
 
-@if (Model)
+@if (Model.CanManage)
 {
     <!-- Create / Edit modal (Admin + Officer only) -->
     <div class="ann-overlay" id="annFormOverlay" hidden>
@@ -52,7 +52,7 @@
                     <div class="ann-field">
                         <label for="annFieldTag" class="ann-label">Category / Subject</label>
                         <select id="annFieldTag" name="Tag" class="ann-input ann-select">
-                            @foreach (var s in AnnouncementsViewModel.Subjects)
+                            @foreach (var s in Model.Subjects)
                             {
                                 <option value="@s">@s</option>
                             }
