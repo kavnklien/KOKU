@@ -50,7 +50,8 @@ public class RegisterViewModel
     [Display(Name = "Enrolled subjects")]
     public List<string> SelectedSubjects { get; set; } = new();
 
-    // Mirrors the live "Password Requirements" panel: 8+ characters, 1 uppercase, 1 lowercase, 1 number/symbol.
+    // Mirrors the 5-rule Identity policy in Program.cs and ChangePasswordViewModel:
+    // 8+ characters, 1 uppercase, 1 lowercase, 1 number, and 1 special character.
     [Required(ErrorMessage = "Enter a password.")]
     [StringLength(100, ErrorMessage = "Password must be 100 characters or fewer.")]
     [PasswordRules]
@@ -97,8 +98,8 @@ public sealed class RequiredSubjectsWhenIrregularAttribute : ValidationAttribute
 }
 
 /// <summary>
-/// The same four rules as the page's "Password Requirements" panel; "Passwords match" is enforced by [Compare].
-/// ASCII definitions match the page script exactly, so client and server never disagree.
+/// Matches the 5-rule Identity password policy in Program.cs and ChangePasswordViewModel;
+/// "Passwords match" is enforced by [Compare].
 /// </summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class PasswordRulesAttribute : ValidationAttribute
@@ -112,7 +113,8 @@ public sealed class PasswordRulesAttribute : ValidationAttribute
         if (password.Length < 8) missing.Add("at least 8 characters");
         if (!password.Any(char.IsAsciiLetterUpper)) missing.Add("an uppercase letter");
         if (!password.Any(char.IsAsciiLetterLower)) missing.Add("a lowercase letter");
-        if (!password.Any(c => !char.IsAsciiLetter(c))) missing.Add("a number or symbol");
+        if (!password.Any(char.IsAsciiDigit)) missing.Add("a number");
+        if (!password.Any(c => !char.IsAsciiLetterOrDigit(c) && !char.IsWhiteSpace(c))) missing.Add("a special character");
 
         return missing.Count == 0
             ? ValidationResult.Success
