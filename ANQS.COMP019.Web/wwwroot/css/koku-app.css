@@ -1739,3 +1739,709 @@ body.nav-collapsed .content {
     .btn-solid:focus-visible {
         outline-color: var(--teal)
     }
+
+/* ============ Section Roster (all new classes are roster- prefixed) ============ */
+.roster-queue, .roster-dir {
+    scroll-margin-top: calc(var(--topbar-h) + 16px)
+}
+
+.roster-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px
+}
+
+.roster-title {
+    font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+    line-height: 1.2;
+    font-weight: 800;
+    color: var(--teal-deep)
+}
+
+.roster-sub {
+    margin-top: 4px;
+    max-width: 62ch;
+    font-size: .875rem;
+    line-height: 1.5;
+    color: var(--ink-soft)
+}
+
+/* summary pills (buttons that jump to their section) */
+.roster-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.roster-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--ink-soft);
+    font: 600 .8125rem var(--font);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+}
+
+    .roster-stat strong {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--teal-deep)
+    }
+
+    .roster-stat:hover {
+        border-color: var(--teal);
+        background: var(--canvas)
+    }
+
+.roster-stat--warn {
+    background: var(--amber-bg);
+    border-color: #FDE08A;
+    color: var(--amber)
+}
+
+    .roster-stat--warn strong {
+        color: var(--amber)
+    }
+
+    .roster-stat--warn:hover {
+        background: #FDE9A8;
+        border-color: #F59E0B
+    }
+
+.roster-stat:focus-visible, .roster-btn:focus-visible {
+    outline: 3px solid var(--teal);
+    outline-offset: 2px
+}
+
+/* toolbar */
+.roster-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+    padding: 14px 18px
+}
+
+.roster-search {
+    flex: 1 1 280px;
+    max-width: 380px
+}
+
+.roster-tabs {
+    margin: 0;
+    flex: 1 1 auto
+}
+
+.roster-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto
+}
+
+.roster-result {
+    font-size: .8125rem;
+    color: var(--ink-soft);
+    white-space: nowrap
+}
+
+/* ---- Pending queue: the one highlighted band on the page ---- */
+.roster-queue {
+    padding: 18px;
+    border: 1.5px solid #FDE08A;
+    border-radius: var(--radius-card);
+    background: linear-gradient(180deg, #FFFBEB 0%, var(--canvas) 100%);
+    box-shadow: var(--shadow-sm);
+}
+
+    .roster-queue.is-clear {
+        border-color: var(--line);
+        background: var(--canvas)
+    }
+
+.roster-queue-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+    .roster-queue-head h2 {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--ink)
+    }
+
+    .roster-queue-head p {
+        margin-top: 2px;
+        font-size: .8125rem;
+        color: var(--ink-soft)
+    }
+
+.roster-queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px
+}
+
+.roster-queue-empty {
+    padding: 14px 16px;
+    border: 1.5px dashed #99E6DA;
+    border-radius: 14px;
+    background: var(--white);
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--teal-deep)
+}
+
+.roster-req {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.5fr) minmax(0, .9fr) auto;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 12px 14px;
+    border: 1px solid #FDE08A;
+    border-left: 4px solid #F59E0B;
+    border-radius: 14px;
+    background: var(--white);
+}
+
+.roster-when {
+    font-size: .75rem;
+    line-height: 1.4;
+    color: var(--ink-soft)
+}
+
+/* ---- Directory toolbar ---- */
+.roster-dir .panel-head {
+    flex-wrap: wrap
+}
+
+.roster-dir-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px
+}
+
+.roster-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--ink-soft)
+}
+
+.roster-select {
+    height: 34px;
+    padding: 0 34px 0 12px;
+    border: 1.5px solid #6B9B95;
+    border-radius: 10px;
+    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230D9488' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
+    color: var(--ink);
+    font: 600 .8125rem var(--font);
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+    .roster-select:hover {
+        border-color: var(--teal)
+    }
+
+    .roster-select:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 2px
+    }
+
+/* ---- Directory grid: header and EVERY row share one fixed track template ----
+   Officer (3 columns). Left-aligned so Member / Role / Standing keep one straight edge. */
+.roster-cols, .roster-row {
+    display: grid;
+    grid-template-columns: minmax(240px, 1.5fr) 140px minmax(260px, 2fr);
+    align-items: center;
+    justify-items: start;
+    gap: 8px 16px;
+    text-align: left;
+}
+/* Admin (4 columns). The 250px Actions track is fixed, so "This is you" rows line up with rows that have two buttons. */
+.roster-cols--admin, .roster-list--admin .roster-row {
+    grid-template-columns: minmax(220px, 1.45fr) 130px minmax(240px, 1.7fr) 250px;
+}
+
+.roster-cols {
+    padding: 0 12px 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: .75rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+}
+
+.roster-col-end {
+    justify-self: end;
+    text-align: right
+}
+
+.roster-list {
+    list-style: none;
+    margin: 0;
+    padding: 0
+}
+
+.roster-row {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 12px;
+    transition: background .2s
+}
+
+    .roster-row:last-child {
+        border-bottom: 0
+    }
+
+    .roster-row:hover {
+        background: var(--canvas)
+    }
+
+    /* the signed-in user's own row (driven by IsCurrentUser). Inset shadow, not a border, so columns never shift by 3px. */
+    .roster-row.is-self {
+        background: rgba(204,251,241,.5);
+        box-shadow: inset 3px 0 0 #0D9488
+    }
+
+        .roster-row.is-self:hover {
+            background: rgba(204,251,241,.7)
+        }
+
+.roster-you {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    margin-left: 8px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--teal-deep);
+    color: #fff;
+    font-size: .6875rem;
+    font-weight: 700;
+    vertical-align: 1px
+}
+
+/* newly approved row (same inset accent bar) */
+@keyframes roster-flash {
+    0%, 35% {
+        background: #99F6E4;
+        box-shadow: inset 3px 0 0 #0D9488
+    }
+
+    100% {
+        background: transparent;
+        box-shadow: inset 3px 0 0 transparent
+    }
+}
+
+.roster-row.roster-flash {
+    animation: roster-flash 2s ease-out both
+}
+
+/* ---- Member cell ---- */
+.roster-who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%
+}
+
+.roster-avatar {
+    width: 38px;
+    height: 38px;
+    font-size: .8125rem
+}
+
+.roster-who-text {
+    min-width: 0
+}
+
+.roster-name {
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink)
+}
+
+.roster-last {
+    font-weight: 800;
+    letter-spacing: .01em
+}
+
+.roster-sn {
+    margin-top: 1px;
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft)
+}
+
+.roster-role {
+    display: flex;
+    justify-content: flex-start
+}
+
+/* standing pill + subject chips (chips wrap onto their own line, never crowding Actions) */
+.roster-standing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-self: stretch;
+    gap: 6px;
+    min-width: 0
+}
+
+.roster-standing-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: .6875rem;
+    font-weight: 700
+}
+
+    .roster-standing-pill.is-regular {
+        background: #DCFCE7;
+        color: #166534
+    }
+
+    .roster-standing-pill.is-irregular {
+        background: var(--amber-bg);
+        color: var(--amber)
+    }
+
+.roster-chips {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0
+}
+
+/* ---- Actions (right-aligned) ---- */
+.roster-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    justify-self: end;
+    gap: 6px;
+    text-align: right
+}
+
+.roster-list--admin .roster-row .roster-btn {
+    padding: 0 10px
+}
+/* two buttons fit the 250px track */
+.roster-self {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-align: right
+}
+
+.roster-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    font: 700 .8125rem var(--font);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s, border-color .2s, color .2s, box-shadow .2s;
+}
+
+.roster-btn--sm {
+    height: 30px;
+    padding: 0 12px;
+    font-size: .75rem
+}
+
+.roster-btn--approve {
+    background: var(--teal-deep);
+    color: #fff
+}
+
+    .roster-btn--approve:hover {
+        background: #0B4A46;
+        box-shadow: 0 6px 14px rgba(17,94,89,.22)
+    }
+
+.roster-btn--reject {
+    background: var(--white);
+    border-color: #FDA29B;
+    color: var(--danger)
+}
+
+    .roster-btn--reject:hover {
+        background: var(--danger-bg)
+    }
+
+.roster-btn--ghost {
+    background: var(--white);
+    border-color: #6B9B95;
+    color: var(--ink)
+}
+
+    .roster-btn--ghost:hover {
+        border-color: var(--teal);
+        background: var(--canvas);
+        color: var(--teal-deep)
+    }
+
+/* ---- Modals ---- */
+.roster-icon {
+    background: var(--mint);
+    color: var(--teal-deep)
+}
+
+.roster-gen {
+    margin-top: 4px;
+    font-size: .875rem;
+    color: var(--ink-soft)
+}
+
+    .roster-gen strong {
+        color: var(--ink)
+    }
+
+.roster-pw {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 8px 8px 8px 14px;
+    border: 1.5px dashed var(--teal);
+    border-radius: 14px;
+    background: var(--canvas)
+}
+
+.roster-pw-code {
+    flex: 1;
+    min-width: 0;
+    font: 800 1.375rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .04em;
+    color: var(--teal-deep);
+    overflow-wrap: anywhere;
+    user-select: all
+}
+
+.roster-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--amber-bg);
+    color: #7A2E0E;
+    font-size: .8125rem;
+    line-height: 1.5
+}
+
+    .roster-notice svg {
+        flex: none;
+        margin-top: 1px
+    }
+
+/* ---- Toast: bottom-right with a close button ---- */
+.roster-toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 90;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: min(380px, calc(100% - 32px));
+    padding: 12px 10px 12px 16px;
+    border-radius: 14px;
+    background: var(--teal-deep);
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.45;
+    box-shadow: 0 14px 34px rgba(7,40,38,.35);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity .2s, transform .25s var(--ease), visibility 0s linear .25s;
+}
+
+    .roster-toast.is-show {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: none;
+        transition: opacity .2s, transform .25s var(--ease), visibility 0s
+    }
+
+.roster-toast-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-top: -2px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer
+}
+
+    .roster-toast-close:hover {
+        background: rgba(255,255,255,.18)
+    }
+
+    .roster-toast-close:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 1px
+    }
+
+/* ---- Responsive ---- */
+@media (max-width: 1180px) {
+    .roster-req {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+    }
+
+    .roster-actions {
+        justify-content: flex-start
+    }
+}
+
+/* Smaller laptops (1101-1280px): the full 250px Actions track no longer fits next to the sidebar.
+   Header and rows still share one compact template, so they stay aligned. Buttons stack in the Actions column. */
+@media (max-width: 1280px) and (min-width: 1101px) {
+    .roster-cols--admin, .roster-list--admin .roster-row {
+        grid-template-columns: minmax(170px, 1.3fr) 112px minmax(180px, 1.4fr) 150px
+    }
+
+    .roster-list--admin .roster-actions {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start
+    }
+}
+
+/* Tablet and mobile (incl. 375px): the header row is hidden and each member becomes a stacked card */
+@media (max-width: 1100px) {
+    .roster-cols {
+        display: none
+    }
+
+    .roster-cols--admin, .roster-row, .roster-list--admin .roster-row {
+        grid-template-columns: 1fr
+    }
+
+    .roster-row {
+        margin-bottom: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px
+    }
+
+        .roster-row:last-child {
+            border-bottom: 1px solid var(--line)
+        }
+
+    .roster-actions {
+        justify-content: flex-start;
+        justify-self: start
+    }
+
+    .roster-list--admin .roster-row .roster-btn {
+        padding: 0 14px
+    }
+
+    .roster-self {
+        text-align: left
+    }
+}
+
+@media (max-width: 700px) {
+    .roster-req {
+        grid-template-columns: 1fr
+    }
+
+    .roster-search {
+        max-width: none
+    }
+
+    .roster-pw-code {
+        font-size: 1.125rem
+    }
+
+    .roster-btn, .roster-stat, .roster-select {
+        min-height: 44px
+    }
+
+    .roster-btn--sm {
+        min-height: 40px
+    }
+
+    .roster-stat {
+        flex: 1 1 auto;
+        justify-content: center
+    }
+
+    .roster-actions {
+        justify-self: stretch
+    }
+
+        .roster-actions .roster-btn {
+            flex: 1 1 auto
+        }
+
+    .roster-meta {
+        width: 100%;
+        margin-left: 0;
+        justify-content: space-between
+    }
+
+    .roster-sort {
+        width: 100%
+    }
+
+    .roster-select {
+        flex: 1
+    }
+
+    .roster-toast {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        max-width: none
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .roster-row.roster-flash {
+        animation: none;
+        background: var(--mint)
+    }
+
+    .roster-toast {
+        transition: none
+    }
+}

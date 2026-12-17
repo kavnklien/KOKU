@@ -1,0 +1,32 @@
+using ANQS.COMP019.Web.Models;
+
+namespace ANQS.COMP019.Web.Services;
+
+public sealed record AdminActionResult(
+    bool Succeeded,
+    string? ErrorMessage = null);
+
+public sealed record TempPasswordResetResult(
+    bool Succeeded,
+    string? TemporaryPassword = null,
+    string? ErrorMessage = null);
+
+/// <summary>
+/// Encapsulates Section Roster queries and Admin-only account approval, role, and password reset operations.
+/// </summary>
+public interface IAdminService
+{
+    Task<RosterViewModel> GetRosterAsync(UserShell shell, string currentUserId, string? filter);
+
+    Task<AdminActionResult> ApproveStudentAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> RejectStudentAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> SetOfficerRoleAsync(
+        string targetUserId,
+        bool makeOfficer,
+        string? officerPosition,
+        string actingAdminId);
+
+    Task<TempPasswordResetResult> ResetTemporaryPasswordAsync(string targetUserId, string actingAdminId);
+}
