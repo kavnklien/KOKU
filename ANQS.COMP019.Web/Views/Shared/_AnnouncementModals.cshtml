@@ -1,0 +1,136 @@
+@model bool
+@using ANQS.COMP019.Web.Models
+
+<div class="ann-toasts" id="annToasts" role="status" aria-live="polite"></div>
+
+<!-- View details modal (all roles) -->
+<div class="ann-overlay" id="annViewOverlay" hidden>
+    <div class="ann-modal ann-modal-wide" role="dialog" aria-modal="true" aria-labelledby="annViewTitle">
+        <div class="ann-modal-head">
+            <div class="ann-view-meta" id="annViewBadges"></div>
+            <button type="button" class="ann-icon-btn" data-ann-close aria-label="Close announcement details">
+                <span class="ann-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+            </button>
+        </div>
+        <div class="ann-modal-body">
+            <h2 class="ann-modal-title" id="annViewTitle"></h2>
+            <div class="ann-view-by" id="annViewBy"></div>
+            <div class="ann-view-body" id="annViewBody"></div>
+        </div>
+        <div class="ann-modal-foot">
+            <button type="button" class="ann-btn ann-btn-ghost" data-ann-close>Close</button>
+        </div>
+    </div>
+</div>
+
+@if (Model)
+{
+    <!-- Create / Edit modal (Admin + Officer only) -->
+    <div class="ann-overlay" id="annFormOverlay" hidden>
+        <div class="ann-modal" role="dialog" aria-modal="true" aria-labelledby="annFormTitle">
+            <form id="annForm" method="post" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="annFieldId" value="0" />
+
+                <div class="ann-modal-head">
+                    <h2 class="ann-modal-title" id="annFormTitle">Post Announcement</h2>
+                    <button type="button" class="ann-icon-btn" data-ann-close aria-label="Close dialog">
+                        <span class="ann-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+                    </button>
+                </div>
+
+                <div class="ann-modal-body">
+                    <div class="ann-field">
+                        <label for="annFieldTitle" class="ann-label">Title <span class="ann-req" aria-hidden="true">*</span></label>
+                        <input type="text" id="annFieldTitle" name="Title" class="ann-input" maxlength="150" required aria-required="true" aria-describedby="annTitleErr annTitleCount" autocomplete="off" />
+                        <div class="ann-field-meta">
+                            <span class="ann-error" id="annTitleErr" role="alert"></span>
+                            <span class="ann-counter" id="annTitleCount">0 / 150</span>
+                        </div>
+                    </div>
+
+                    <div class="ann-field">
+                        <label for="annFieldTag" class="ann-label">Category / Subject</label>
+                        <select id="annFieldTag" name="Tag" class="ann-input ann-select">
+                            @foreach (var s in AnnouncementsViewModel.Subjects)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="ann-field">
+                        <label for="annFieldBody" class="ann-label">Content <span class="ann-req" aria-hidden="true">*</span></label>
+                        <textarea id="annFieldBody" name="Body" class="ann-input ann-textarea" rows="4" maxlength="4000" required aria-required="true" aria-describedby="annBodyErr annBodyCount"></textarea>
+                        <div class="ann-field-meta">
+                            <span class="ann-error" id="annBodyErr" role="alert"></span>
+                            <span class="ann-counter" id="annBodyCount">0 / 4000</span>
+                        </div>
+                    </div>
+
+                    <div class="ann-form-row-2">
+                        <fieldset class="ann-field ann-fieldset">
+                            <legend class="ann-label">Priority</legend>
+                            <div class="ann-segment">
+                                <label class="ann-segment-opt">
+                                    <input type="radio" name="Priority" value="Normal" checked />
+                                    <span>Normal</span>
+                                </label>
+                                <label class="ann-segment-opt">
+                                    <input type="radio" name="Priority" value="Urgent" />
+                                    <span>Urgent</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="ann-field">
+                            <label for="annFieldExpiresAt" class="ann-label">Auto-expire on <span class="ann-opt">(optional)</span></label>
+                            <input type="datetime-local" id="annFieldExpiresAt" name="ExpiresAt" class="ann-input ann-datetime" aria-describedby="annExpiresHint annExpiresErr" />
+                            <div class="ann-quick-chips" role="group" aria-label="Quick expiration presets">
+                                <button type="button" class="ann-quick-chip" data-expiry-preset="tonight" title="Tonight at 11:59 PM" aria-label="Tonight at 11:59 PM">Tonight</button>
+                                <button type="button" class="ann-quick-chip" data-expiry-preset="tomorrow" title="Tomorrow at 11:59 PM">Tomorrow</button>
+                                <button type="button" class="ann-quick-chip" data-expiry-preset="eow" title="End of week (Sunday 11:59 PM)">End of Week</button>
+                                <button type="button" class="ann-quick-chip ann-quick-chip-clear" id="annExpiryClearBtn" data-expiry-preset="clear" disabled>Clear</button>
+                            </div>
+                            <p class="ann-hint" id="annExpiresHint">Leave blank to stay visible until removed.</p>
+                            <span class="ann-error" id="annExpiresErr" role="alert"></span>
+                        </div>
+                    </div>
+
+                    <label class="ann-switch" for="annFieldPin">
+                        <input type="checkbox" id="annFieldPin" name="IsPinned" value="true" role="switch" />
+                        <span class="ann-switch-track" aria-hidden="true"><span class="ann-switch-thumb"></span></span>
+                        <span class="ann-switch-text">
+                            <span class="ann-switch-title">Pin to top</span>
+                            <span class="ann-switch-hint">Pinned bulletins stay in the highlighted section above recent updates.</span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="ann-modal-foot">
+                    <button type="button" class="ann-btn ann-btn-ghost" data-ann-close>Cancel</button>
+                    <button type="submit" class="ann-btn ann-btn-primary" id="annFormSubmit">Post Announcement</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete confirmation modal (Admin + Officer only) -->
+    <div class="ann-overlay" id="annDeleteOverlay" hidden>
+        <div class="ann-modal ann-modal-narrow" role="alertdialog" aria-modal="true" aria-labelledby="annDeleteTitle" aria-describedby="annDeleteText">
+            <div class="ann-modal-body ann-delete-body">
+                <span class="ann-delete-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>
+                </span>
+                <h2 class="ann-modal-title" id="annDeleteTitle">Delete this announcement?</h2>
+                <p class="ann-delete-text" id="annDeleteText">
+                    You are about to delete <strong class="ann-delete-name" id="annDeleteName"></strong>. This removes it from the board for everyone.
+                </p>
+            </div>
+            <div class="ann-modal-foot ann-modal-foot-center">
+                <button type="button" class="ann-btn ann-btn-ghost" data-ann-close id="annDeleteCancel">Cancel</button>
+                <button type="button" class="ann-btn ann-btn-danger" id="annDeleteConfirm">Delete</button>
+            </div>
+        </div>
+    </div>
+}

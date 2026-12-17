@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace ANQS.COMP019.Web.Controllers;
 
 [Authorize(Policy = "ActiveUser")]
-public class HomeController(IUserShellService userShellService) : Controller
+public class HomeController(
+    IUserShellService userShellService,
+    TimeProvider timeProvider) : Controller
 {
     private UserShell _shell = new();
 
@@ -50,8 +52,10 @@ public class HomeController(IUserShellService userShellService) : Controller
 
     public IActionResult Index()
     {
-        // TODO: Replace CreateMock with live KokuDb queries once Announcements/Calendar/To-Do services are wired.
-        return View(DashboardViewModel.CreateMock(_shell));
+        // TODO: Replace AnnouncementSeedStore / CreateMock with live KokuDb queries once backend wiring is complete.
+        // Mirror the same RBAC rule on every mutation endpoint: Admin can Pin/Edit/Delete any announcement;
+        // Officer can only Pin/Edit/Delete their own posts (never Admin-authored posts).
+        return View(DashboardViewModel.CreateMock(_shell, KokuTime.ManilaNow(timeProvider)));
     }
 
     [AllowAnonymous]
