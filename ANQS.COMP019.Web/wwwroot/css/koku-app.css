@@ -365,6 +365,18 @@ h1, h2, h3, p {
     gap: 2px;
 }
 
+.nav-logout-form {
+    margin: 0;
+}
+
+.nav-item--btn {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
 .scrim {
     display: none
 }

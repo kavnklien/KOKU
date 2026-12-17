@@ -117,6 +117,12 @@ public sealed class DashboardViewModel
     public int PendingTaskCount => Deadlines.Count(d => !d.IsDone);
     public int DoneTaskCount => Deadlines.Count(d => d.IsDone);
 
+    private static readonly IReadOnlyList<string> MockSubjects =
+    [
+        "COMP 005", "COMP 006", "COMP 009", "COMP 019",
+        "COSC 201", "MATH 018", "GEED 008", "PATHFIT 003"
+    ];
+
     /// <summary>
     /// Mock dashboard data until the database is wired. Announcements come from <see cref="AnnouncementSeedStore"/>
     /// and schedule/deadlines come from <see cref="CalendarSeedStore"/> so Dashboard, Announcements, and
@@ -132,9 +138,9 @@ public sealed class DashboardViewModel
             SubjectFilters = AnnouncementsViewModel.Subjects,
             CompletedTaskCount = CalendarSeedStore.GetCompletedTaskCount(shell, anchor),
             EnrollmentStatus = "Regular",
-            EnrolledSubjects = RegisterViewModel.AllSubjects,
-            EnrolledSubjectCount = RegisterViewModel.AllSubjects.Count,
-            TotalSubjectCount = RegisterViewModel.AllSubjects.Count,
+            EnrolledSubjects = MockSubjects,
+            EnrolledSubjectCount = MockSubjects.Count,
+            TotalSubjectCount = MockSubjects.Count,
 
             NextUp = CalendarSeedStore.GetNextUp(anchor),
             Announcements = AnnouncementSeedStore.GetActive(anchor),
