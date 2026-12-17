@@ -2433,3 +2433,832 @@ body.nav-collapsed .content {
         transition: none
     }
 }
+
+/* =========================================================
+   Change Password (Issue #7): scoped with .cp-
+   ========================================================= */
+.cp-page {
+    /* Tuning knob: if you get a page-level vertical scrollbar, set this to .content's top + bottom padding. */
+    --cp-content-pad: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(100vh - var(--topbar-height, 64px) - var(--cp-content-pad));
+    min-height: calc(100dvh - var(--topbar-height, 64px) - var(--cp-content-pad));
+    padding: 24px;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.cp-card {
+    width: 100%;
+    max-width: 580px;
+    background: #FFFFFF;
+    border: 1px solid #CCFBF1;
+    border-radius: 18px;
+    box-shadow: 0 12px 32px -14px rgba(17, 94, 89, 0.22);
+    padding: 22px 28px;
+    color: #134E4A;
+}
+
+/* Header: compact horizontal row */
+.cp-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+.cp-head-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: #CCFBF1;
+    color: #115E59;
+}
+
+.cp-head-icon--warn {
+    background: #FEF3C7;
+    color: #B45309;
+}
+
+.cp-head-text {
+    min-width: 0;
+}
+
+.cp-title {
+    margin: 0 0 2px;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #115E59;
+}
+
+/* Balanced wrapping: no single-word orphans (e.g. "continuing.") */
+.cp-sub,
+.cp-alert,
+.cp-banner p {
+    text-wrap: balance;
+}
+
+.cp-sub {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: #2F5F5A;
+}
+
+/* Banners */
+.cp-banner {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    border: 1px solid;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+    .cp-banner p {
+        margin: 0;
+    }
+
+    .cp-banner > p {
+        flex: 1 1 auto;
+    }
+
+.cp-banner-icon {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+.cp-banner-title {
+    font-weight: 700;
+}
+
+.cp-banner-note {
+    margin-top: 2px !important;
+    opacity: 0.9;
+}
+
+.cp-banner--warn {
+    background: #FFFBEB;
+    border-color: #FCD34D;
+    color: #92400E;
+    font-weight: 600;
+}
+
+.cp-banner--error {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+    color: #991B1B;
+}
+
+/* Success: stronger edge + lift + extra bottom space so it never blends into the requirements box */
+.cp-banner--success {
+    align-items: center;
+    background: #CCFBF1;
+    border-color: #5EEAD4;
+    border-left: 4px solid #0D9488;
+    color: #115E59;
+    font-weight: 600;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 12px -8px rgba(17, 94, 89, 0.45);
+}
+
+.cp-banner-close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    padding: 0;
+    font: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: #115E59;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .cp-banner-close:hover {
+        background: rgba(13, 148, 136, 0.18);
+    }
+
+    .cp-banner-close:focus-visible {
+        outline: 2px solid #0D9488;
+        outline-offset: 1px;
+    }
+
+.cp-summary ul {
+    margin: 2px 0 0;
+    padding-left: 18px;
+}
+
+.cp-summary.validation-summary-valid {
+    display: none;
+}
+
+/* Form layout: one rhythm (14px between blocks, 5px inside a field) */
+.cp-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cp-field {
+    --cp-gap: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-gap);
+    min-width: 0;
+}
+
+/* Equal, non-stretching columns/rows: no leftover height, no unequal column widths */
+.cp-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    align-content: start;
+    align-items: start;
+    gap: 14px 16px;
+}
+
+.cp-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #134E4A;
+}
+
+/* Helper text sits tight under its input (5px flex gap - 2px = 3px) */
+.cp-hint {
+    margin: -2px 0 0;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: #2F5F5A;
+}
+
+    .cp-hint:empty {
+        display: none;
+    }
+
+/* Input + Show/Hide: identical rules for all three fields.
+   No per-field overrides exist (.cp-field--new only sets its grid cell), so the toggle offset is the same everywhere. */
+.cp-input-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+/* padding-right = toggle right offset (10px) + toggle min-width (54px) + 16px clearance,
+   so 20+ character passwords never run underneath "Show" / "Hide". */
+.cp-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    padding: 0 80px 0 14px;
+    font: inherit;
+    font-size: 0.95rem;
+    color: #134E4A;
+    background: #FFFFFF;
+    border: 1.5px solid #A7D8D2;
+    border-radius: 12px;
+    outline: none;
+    text-overflow: clip;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .cp-input:hover {
+        border-color: #5EBFB5;
+    }
+
+    .cp-input:focus {
+        border-color: #0D9488;
+        box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+    }
+
+    .cp-input--invalid,
+    .cp-input--invalid:hover,
+    .cp-input.input-validation-error {
+        border-color: #DC2626;
+    }
+
+        .cp-input--invalid:focus,
+        .cp-input.input-validation-error:focus {
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+        }
+
+    /* We provide our own Show/Hide, so hide the browser's reveal / autofill widgets
+   (they only appear on the focused field and made one toggle look shifted). */
+    .cp-input::-ms-reveal,
+    .cp-input::-ms-clear {
+        display: none;
+    }
+
+    .cp-input::-webkit-credentials-auto-fill-button,
+    .cp-input::-webkit-contacts-auto-fill-button {
+        visibility: hidden;
+        display: none !important;
+        pointer-events: none;
+        position: absolute;
+        right: 0;
+    }
+
+/* Show/Hide: same offset on every field; fixed box + fixed type metrics = zero height shift.
+   Text uses #115E59 (not #0D9488) to clear 4.5:1 at this size. */
+.cp-toggle {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 54px;
+    height: 32px;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1rem;
+    color: #115E59;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .cp-toggle:hover {
+        background: #CCFBF1;
+    }
+
+    .cp-toggle:focus,
+    .cp-toggle:focus-visible {
+        outline: 2px solid #0D9488;
+        outline-offset: 1px;
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+
+/* Empty feedback takes zero height */
+.cp-error {
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #B91C1C;
+}
+
+    .cp-error:empty {
+        display: none;
+    }
+
+/* Live confirm feedback. Kept in the layout (not display:none) while empty so screen readers
+   still announce it when text appears; the negative margin cancels the flex gap, so it adds 0px. */
+.cp-live {
+    margin: 0;
+    min-height: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+    .cp-live:empty {
+        height: 0;
+        overflow: hidden;
+        margin-top: calc(var(--cp-gap) * -1);
+    }
+
+    .cp-live.is-ok {
+        color: #115E59;
+    }
+
+    .cp-live.is-warn {
+        color: #B45309;
+    }
+
+    .cp-live.is-error {
+        color: #B91C1C;
+    }
+
+/* Requirements checklist */
+.cp-criteria {
+    margin: 0;
+    padding: 12px 14px;
+    background: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    border-radius: 12px;
+}
+
+.cp-criteria-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.cp-criteria-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #115E59;
+}
+
+.cp-score {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #115E59;
+    background: #CCFBF1;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+/* 14px under the bar (was 10px) so the checklist circles have breathing room */
+.cp-meter {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 14px;
+}
+
+    .cp-meter span {
+        height: 5px;
+        border-radius: 999px;
+        background: #CCE7E3;
+        transition: background 0.2s ease;
+    }
+
+        .cp-meter span.is-on {
+            background: #DC2626;
+        }
+
+    .cp-meter[data-score="3"] span.is-on,
+    .cp-meter[data-score="4"] span.is-on {
+        background: #F59E0B;
+    }
+
+    .cp-meter[data-score="5"] span.is-on {
+        background: #0D9488;
+    }
+
+.cp-criteria-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+}
+
+    .cp-criteria-list li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        line-height: 1.3;
+        color: #2F5F5A; /* ~6.9:1 on #F0FDFA (AA) */
+        transition: color 0.15s ease;
+    }
+
+        .cp-criteria-list li[data-rule="special"] {
+            grid-column: 1 / -1;
+        }
+
+        .cp-criteria-list li.is-met {
+            color: #115E59;
+            font-weight: 600;
+        }
+
+.cp-tick {
+    position: relative;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid #3F736D; /* ~5.2:1 on #F0FDFA */
+    background: #FFFFFF;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cp-criteria-list li.is-met .cp-tick {
+    background: #0D9488;
+    border-color: #0D9488;
+}
+
+    .cp-criteria-list li.is-met .cp-tick::after {
+        content: "";
+        position: absolute;
+        left: 4.5px;
+        top: 2px;
+        width: 4px;
+        height: 7px;
+        border: solid #FFFFFF;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+.cp-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Submit */
+.cp-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 46px;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    background: #0D9488;
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+}
+
+    .cp-submit:hover {
+        background: #115E59;
+    }
+
+    .cp-submit:active {
+        transform: translateY(1px);
+    }
+
+    .cp-submit:focus-visible {
+        outline: 3px solid rgba(13, 148, 136, 0.4);
+        outline-offset: 2px;
+    }
+
+    .cp-submit:disabled {
+        cursor: progress;
+        opacity: 0.85;
+    }
+
+.cp-spinner {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #FFFFFF;
+    border-radius: 50%;
+    animation: cp-spin 0.7s linear infinite;
+}
+
+.cp-submit.is-loading .cp-spinner {
+    display: inline-block;
+}
+
+@keyframes cp-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Back link (voluntary mode only); #115E59 for AA contrast at this size */
+.cp-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    align-self: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #115E59;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 8px;
+}
+
+    .cp-back:hover {
+        background: #CCFBF1;
+    }
+
+    .cp-back:focus-visible {
+        outline: 2px solid #0D9488;
+        outline-offset: 2px;
+    }
+
+/* Desktop: New + Confirm side by side (equal columns), checklist spans below both */
+@media (min-width: 640px) {
+    .cp-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cp-field--new {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .cp-field--confirm {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .cp-criteria {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
+/* Short laptop viewports (e.g. 1366x768): tighten so every state fits without scrolling */
+@media (min-width: 640px) and (max-height: 760px) {
+    .cp-page {
+        padding: 16px 24px;
+    }
+
+    .cp-card {
+        padding: 18px 26px;
+    }
+
+    .cp-head {
+        margin-bottom: 10px;
+    }
+
+    .cp-banner {
+        margin-bottom: 10px;
+        padding: 8px 12px;
+    }
+
+    .cp-banner--success {
+        margin-bottom: 14px;
+    }
+
+    .cp-form, .cp-grid {
+        gap: 12px;
+    }
+
+    .cp-input {
+        height: 42px;
+    }
+
+    .cp-submit {
+        height: 44px;
+    }
+}
+
+/* Short viewports and phones: top-align so nothing can ever clip above the fold */
+@media (max-height: 680px), (max-width: 600px) {
+    .cp-page {
+        align-items: flex-start;
+    }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+    .cp-page {
+        padding: 16px 12px;
+    }
+
+    .cp-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+    }
+
+    .cp-criteria-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cp-spinner {
+        animation-duration: 1.6s;
+    }
+
+    .cp-input, .cp-submit, .cp-meter span, .cp-tick {
+        transition: none;
+    }
+}
+
+/* ---------------------------------------------------------
+   Sidebar Log Out (POST form): the button reuses .nav-item, so it inherits
+   its layout, colour and hover/active states. :where() keeps these resets at
+   zero specificity, so any rule .nav-item sets itself always wins.
+   --------------------------------------------------------- */
+.sidebar-logout-form {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+:where(button.nav-item) {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* ---------------------------------------------------------
+   Minimal shell (forced password reset): no sidebar,
+   brand + user chip + Log Out in the topbar, content full width
+   --------------------------------------------------------- */
+.brand--static {
+    cursor: default;
+    text-decoration: none;
+    color: inherit;
+}
+
+/* The aside is not rendered in this mode, so release the space it used to occupy */
+.app--minimal {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+    .app--minimal .content {
+        margin-left: 0 !important;
+        width: auto;
+        grid-column: 1 / -1;
+    }
+
+/* Passive identity chip (pale mint, not clickable) */
+.topbar-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 0 12px 0 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #134E4A;
+    background: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    border-radius: 999px;
+}
+
+.topbar-user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #FFFFFF;
+    background: #115E59;
+    border-radius: 50%;
+}
+
+.topbar-user-name {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Clickable action: crisp white button with a subtle border, teal on hover */
+.topbar-logout-form {
+    display: inline-flex;
+    flex: 0 0 auto;
+    margin: 0 0 0 4px;
+}
+
+.topbar-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #115E59;
+    background: #FFFFFF;
+    border: 1px solid #A7D8D2;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+    .topbar-logout:hover {
+        background: #F0FDFA;
+        border-color: #0D9488;
+        color: #0D9488;
+    }
+
+    .topbar-logout:active {
+        background: #CCFBF1;
+    }
+
+    .topbar-logout:focus-visible {
+        outline: 2px solid #0D9488;
+        outline-offset: 2px;
+    }
+
+    .topbar-logout svg {
+        flex: 0 0 auto;
+    }
+
+/* Phones (~390px): KOKU wordmark + initials avatar + compact Log Out. No date pill, no full name, no overflow. */
+@media (max-width: 640px) {
+    .app--minimal .date-pill,
+    .app--minimal .brand-tag {
+        display: none;
+    }
+
+    .app--minimal .brand--static {
+        min-width: 0;
+        flex: 0 1 auto;
+    }
+
+    .topbar-user {
+        padding: 0 3px;
+        gap: 0;
+    }
+
+    .topbar-user-name {
+        display: none;
+    }
+
+    .topbar-logout {
+        padding: 0 12px;
+    }
+}
+
+/* Very narrow phones (<= 359px): icon-only Log Out (aria-label="Log Out" stays on the button) */
+@media (max-width: 359px) {
+    .topbar-logout-label {
+        display: none;
+    }
+
+    .topbar-logout {
+        width: 36px;
+        padding: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topbar-logout {
+        transition: none;
+    }
+}}

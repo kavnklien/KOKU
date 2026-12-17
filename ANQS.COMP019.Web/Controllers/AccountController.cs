@@ -1,4 +1,5 @@
-﻿using ANQS.COMP019.Web.Data;
+﻿using System.Text.RegularExpressions;
+using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -155,6 +156,67 @@ namespace ANQS.COMP019.Web.Controllers
             TempData["PendingStudentNumber"] = studentId;
 
             return RedirectToAction(nameof(Login));
+        }
+
+        // PREVIEW STUBS (localhost testing only):
+        //   Voluntary mode: /Account/ChangePassword
+        //   Forced mode:    /Account/ChangePassword?forced=true
+
+        // TODO(Identity): add [Authorize] to both ChangePassword actions once ready to wire.
+        // TODO(Identity): set ViewData["Shell"] (UserShell) here so the sidebar shows the real signed-in user.
+        [HttpGet]
+        public IActionResult ChangePassword(bool forced = false)
+        {
+            // TODO(Identity): ignore the "forced" query param and derive IsForcedReset from
+            //                 the signed-in user's MustChangePassword flag instead.
+            return View(new ChangePasswordViewModel { IsForcedReset = forced });
+        }
+
+        // TODO(Identity): add [Authorize] once ready to wire.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult ChangePassword(ChangePasswordViewModel model)
+        {
+            // Server-side mirror of the 5 Register rules (client checks are only UX).
+            // NOTE: Register and the Identity password options/validator must enforce this exact same rule set.
+            // Whitespace does NOT count as a special character, but Identity's RequireNonAlphanumeric accepts it,
+            // so mirror this rule in a custom IPasswordValidator<ApplicationUser> when wiring Identity.
+            if (!string.IsNullOrEmpty(model.NewPassword) &&
+                (!Regex.IsMatch(model.NewPassword, "[A-Z]") ||
+                 !Regex.IsMatch(model.NewPassword, "[a-z]") ||
+                 !Regex.IsMatch(model.NewPassword, @"\d") ||
+                 !Regex.IsMatch(model.NewPassword, @"[^A-Za-z0-9\s]")))
+            {
+                ModelState.AddModelError(nameof(model.NewPassword),
+                    "Password must include an uppercase letter, a lowercase letter, a number, and a special character.");
+            }
+
+            if (!string.IsNullOrEmpty(model.NewPassword) && model.NewPassword == model.CurrentPassword)
+            {
+                ModelState.AddModelError(nameof(model.NewPassword),
+                    "New password must be different from your current one.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model); // password fields are intentionally not repopulated
+            }
+
+            // TODO(Identity): var user = await userManager.GetUserAsync(User);
+            // TODO(Identity): if (user is null) return RedirectToAction(nameof(Login));
+            // TODO(Identity): var result = await userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+            // TODO(Identity): if (!result.Succeeded) { foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description); return View(model); }
+            // TODO(Identity): user.MustChangePassword = false; await userManager.UpdateAsync(user);
+            // TODO(Identity): await signInManager.RefreshSignInAsync(user);
+            // TODO(Identity): decide forced vs voluntary from user.MustChangePassword, not model.IsForcedReset (hidden field is client-controlled).
+
+            if (model.IsForcedReset)
+            {
+                return RedirectToAction("Index", "Home");
+            }
+
+            TempData["PasswordChanged"] = "Your password has been updated successfully.";
+            return RedirectToAction(nameof(ChangePassword));
         }
 
         // POST: /Account/Logout
