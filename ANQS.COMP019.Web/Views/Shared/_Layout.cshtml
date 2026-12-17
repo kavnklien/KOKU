@@ -38,7 +38,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
 
-        <a class="brand" href="/" aria-label="KOKU home">
+        <a class="brand" asp-controller="Home" asp-action="Index" aria-label="KOKU home">
             <img src="~/images/koku-mascot.png" alt="" height="34" />
             <span class="brand-name">KOKU</span>
             <span class="brand-tag">BSCS 2-5</span>
@@ -82,7 +82,7 @@
         <div class="nav-section">
             <p class="nav-heading">NAVIGATION</p>
             <nav class="nav-list">
-                <a class="nav-item @(active == "Dashboard" ? "is-active" : "")" href="/" aria-current="@(active == "Dashboard" ? "page" : null)">
+                <a class="nav-item @(active == "Dashboard" ? "is-active" : "")" asp-controller="Home" asp-action="Index" aria-current="@(active == "Dashboard" ? "page" : null)">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></svg>
                     <span>Dashboard</span>
                 </a>
