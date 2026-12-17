@@ -132,7 +132,7 @@
                     <a class="nav-item @(active == "Announcements" ? "is-active" : "")" href="/Announcements" aria-current="@(active == "Announcements" ? "page" : null)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
                         <span>Announcements</span>
-                        <span class="nav-badge">@shell.AnnouncementBadge</span>
+                        <span class="nav-badge" id="navAnnBadge">@shell.AnnouncementBadge</span>
                     </a>
                     <a class="nav-item @(active == "Calendar" ? "is-active" : "")" href="/Calendar" aria-current="@(active == "Calendar" ? "page" : null)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></svg>
