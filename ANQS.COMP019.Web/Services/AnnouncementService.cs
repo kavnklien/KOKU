@@ -306,13 +306,24 @@ public sealed class AnnouncementService(
 
         var allCourses = await dbContext.Subjects
             .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .OrderBy(s => s.CourseCode)
             .Select(s => s.CourseCode)
             .ToListAsync();
 
-        var enrolledCourses = await dbContext.StudentSubjects
+        var allEnrolledCourses = await dbContext.StudentSubjects
             .AsNoTracking()
             .Where(ss => ss.UserId == userId)
+            .OrderBy(ss => ss.CourseCode)
+            .Select(ss => ss.CourseCode)
+            .ToListAsync();
+
+        var activeEnrolledCourses = await dbContext.StudentSubjects
+            .AsNoTracking()
+            .Where(ss =>
+                ss.UserId == userId &&
+                !ss.Subject.IsArchived &&
+                (ss.Subject.CourseFolder == null || !ss.Subject.CourseFolder.IsArchived))
             .OrderBy(ss => ss.CourseCode)
             .Select(ss => ss.CourseCode)
             .ToListAsync();
@@ -328,7 +339,8 @@ public sealed class AnnouncementService(
 
         if (effectiveRole == UserRole.Student)
         {
-            query = query.Where(a => a.CourseCode == null || enrolledCourses.Contains(a.CourseCode));
+            // Keep historical announcements visible even if their course/folder was later archived.
+            query = query.Where(a => a.CourseCode == null || allEnrolledCourses.Contains(a.CourseCode));
         }
 
         var entities = await query
@@ -353,7 +365,7 @@ public sealed class AnnouncementService(
                 viewerRole: effectiveRole))
             .ToList();
 
-        return new FeedData(items, allCourses, enrolledCourses);
+        return new FeedData(items, allCourses, activeEnrolledCourses);
     }
 
     private sealed record AuthCheckResult(

@@ -26,6 +26,8 @@ public sealed class SettingsService(
         var roleLabel = ResolveRoleLabel(roles);
 
         var subjects = await dbContext.Subjects
+            .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .OrderBy(s => s.CourseCode)
             .ToListAsync();
 
@@ -169,6 +171,8 @@ public sealed class SettingsService(
         }
 
         var availableCodes = await dbContext.Subjects
+            .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .Select(s => s.CourseCode)
             .ToListAsync();
 
@@ -209,8 +213,11 @@ public sealed class SettingsService(
             .Select(r => r.CourseCode)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var availableSet = new HashSet<string>(availableCodes, StringComparer.OrdinalIgnoreCase);
+
+        // Preserve historical enrollments for archived courses; only modify active course enrollments.
         var toRemove = currentRows
-            .Where(r => !targetCodes.Contains(r.CourseCode))
+            .Where(r => availableSet.Contains(r.CourseCode) && !targetCodes.Contains(r.CourseCode))
             .ToList();
 
         var toAdd = targetCodes
