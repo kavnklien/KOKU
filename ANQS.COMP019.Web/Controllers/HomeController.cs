@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
@@ -24,6 +25,17 @@ public class HomeController(
         ActionExecutingContext context,
         ActionExecutionDelegate next)
     {
+        if (string.Equals(
+                context.RouteData.Values["action"]?.ToString(),
+                nameof(Error),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            _shell = new UserShell { FullName = "Guest", FirstName = "Guest", Role = UserRole.Student };
+            ViewData["Shell"] = _shell;
+            await next();
+            return;
+        }
+
         UserRole? previewRole = null;
 
 #if DEBUG
@@ -97,6 +109,11 @@ public class HomeController(
 
     [AllowAnonymous]
     public IActionResult Privacy() => View();
+
+    [AllowAnonymous]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error() =>
+        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 
 #if DEBUG
     private bool IsLocalHost()
