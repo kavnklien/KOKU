@@ -78,6 +78,7 @@ public sealed class DeadlineItem
     public string DueDetail { get; init; } = string.Empty;
     /// <summary>"soon" (amber) or "week" (blue).</summary>
     public string Tone { get; init; } = "week";
+    public bool IsMissing { get; init; }
     public bool IsDone { get; init; }
 }
 
@@ -107,7 +108,7 @@ public sealed class DashboardViewModel
     public IReadOnlyList<DeadlineItem> Deadlines { get; init; } = Array.Empty<DeadlineItem>();
     public IReadOnlyList<ScheduleItem> Schedule { get; init; } = Array.Empty<ScheduleItem>();
 
-    public int CompletedTaskCount { get; init; }
+    public int CompletedTaskCount => DoneTaskCount;
     public string EnrollmentStatus { get; init; } = "Regular";
     /// <summary>The course codes this user is enrolled in (shown in the Enrollment Standing modal).</summary>
     public IReadOnlyList<string> EnrolledSubjects { get; init; } = Array.Empty<string>();
@@ -116,7 +117,7 @@ public sealed class DashboardViewModel
 
     public int PinnedCount => Announcements.Count(a => a.IsPinned);
     public int UrgentCount => Announcements.Count(a => a.IsUrgent);
-    public int PendingTaskCount => Deadlines.Count(d => !d.IsDone);
+    public int PendingTaskCount => Deadlines.Count(d => !d.IsDone && !d.IsMissing);
     public int DoneTaskCount => Deadlines.Count(d => d.IsDone);
 
     private static readonly IReadOnlyList<string> MockSubjects =
@@ -126,11 +127,13 @@ public sealed class DashboardViewModel
     ];
 
     /// <summary>
-    /// Mock dashboard data until the database is wired. Announcements come from <see cref="AnnouncementSeedStore"/>
-    /// and schedule/deadlines come from <see cref="CalendarSeedStore"/> so Dashboard, Announcements, and
-    /// Calendar &amp; Tasks share one source of truth.
+    /// Combine the signed-in user's deadlines with the calendar preview schedule.
+    /// All task counts come from the same list used by the dashboard checklist.
     /// </summary>
-    public static DashboardViewModel CreateMock(UserShell shell, DateTimeOffset? now = null)
+    public static DashboardViewModel CreateMock(
+        UserShell shell,
+        DateTimeOffset? now = null,
+        IReadOnlyList<DeadlineItem>? deadlines = null)
     {
         var anchor = CalendarSeedStore.ManilaNow(now);
 
@@ -138,7 +141,6 @@ public sealed class DashboardViewModel
         {
             Shell = shell,
             SubjectFilters = AnnouncementsViewModel.Subjects,
-            CompletedTaskCount = CalendarSeedStore.GetCompletedTaskCount(shell, anchor),
             EnrollmentStatus = "Regular",
             EnrolledSubjects = MockSubjects,
             EnrolledSubjectCount = MockSubjects.Count,
@@ -146,7 +148,7 @@ public sealed class DashboardViewModel
 
             NextUp = CalendarSeedStore.GetNextUp(anchor),
             Announcements = AnnouncementSeedStore.GetActive(anchor),
-            Deadlines = CalendarSeedStore.GetDashboardDeadlines(shell, anchor),
+            Deadlines = deadlines ?? Array.Empty<DeadlineItem>(),
             Schedule = CalendarSeedStore.GetDashboardSchedule(anchor)
         };
     }

@@ -62,6 +62,11 @@ builder.Services.AddAuthorizationBuilder()
               .RequireClaim("AccountStatus", "ACTIVE")
               .RequireClaim("IsApproved", bool.TrueString));
 
+// Calendar and ToDo backend services.
+builder.Services.AddScoped<ICalendarService, CalendarService>();
+
+builder.Services.AddScoped<IToDoService, ToDoService>();
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IUserShellService, UserShellService>();
@@ -110,6 +115,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+app.MapControllers();
 
 app.MapControllerRoute(
     name: "default",

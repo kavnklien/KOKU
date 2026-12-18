@@ -208,14 +208,20 @@
                         {
                             <li class="deadline @(d.IsDone ? "is-done" : "")">
                                 <label>
-                                    <input type="checkbox" class="deadline-check" checked="@d.IsDone" />
+                                    <input type="checkbox" class="deadline-check" data-task-id="@d.Id" checked="@d.IsDone" />
                                     <span class="box" aria-hidden="true"></span>
                                     <span class="deadline-text">
                                         <span class="deadline-title">@d.Title</span>
                                         <span class="deadline-tags">
                                             <span class="course-pill">@d.CourseCode</span>
-                                            <span class="due due--@d.Tone">@d.DueLabel</span>
-                                            <span class="done-pill">Completed</span>
+                                            @if (d.IsDone)
+                                            {
+                                                <span class="done-pill">Completed</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="due due--@d.Tone">@d.DueLabel</span>
+                                            }
                                         </span>
                                         @* Exact date/time only, so the line never repeats the pill text. *@
                                         @if (!string.IsNullOrWhiteSpace(d.DueDetail))
@@ -367,27 +373,25 @@
 
             // ---- Deadlines checklist (personal progress only; absent on the empty state) ----
             const checks = Array.from(document.querySelectorAll('.deadline-check'));
-            const pendingEls = ['kpiPending', 'deadlineCount'].map($);
-            const doneEl = $('kpiDone');
-            const doneWrap = $('deadlineDoneWrap');
-            const doneCount = $('deadlineDone');
-            const baseDone = doneEl ? (parseInt(doneEl.textContent || '0', 10) || 0) - checks.filter(c => c.checked).length : 0;
-
-            function updateCounts() {
-                const done = checks.filter(c => c.checked).length;
-                const pending = checks.length - done;
-                pendingEls.forEach(el => { if (el) el.textContent = String(pending); });
-                if (doneEl) doneEl.textContent = String(baseDone + done);
-                if (doneCount) doneCount.textContent = String(done);
-                if (doneWrap) doneWrap.hidden = done === 0;
-            }
-
-            checks.forEach(c => c.addEventListener('change', () => {
-                const li = c.closest('.deadline');
-                if (li) li.classList.toggle('is-done', c.checked);
-                updateCounts();
+            checks.forEach(c => c.addEventListener('change', async () => {
+                const action = c.checked ? 'complete' : 'reopen';
+                checks.forEach(box => box.disabled = true);
+                try {
+                    const token = await fetch('@Url.Content("~/api/calendar/antiforgery")', { cache: 'no-store' });
+                    if (!token.ok) throw new Error();
+                    const { headerName, requestToken } = await token.json();
+                    const result = await fetch(`@Url.Content("~/api/todos/")${c.dataset.taskId}/${action}`, {
+                        method: 'POST', headers: { [headerName]: requestToken }, redirect: 'error'
+                    });
+                    if (result.status !== 204) throw new Error();
+                    // Reload authoritative statuses and counts, including overdue tasks.
+                    window.location.reload();
+                } catch {
+                    c.checked = !c.checked;
+                    checks.forEach(box => box.disabled = false);
+                    window.alert('Could not confirm the change. Refresh to check your task status.');
+                }
             }));
-            updateCounts();
         })();
     </script>
 }

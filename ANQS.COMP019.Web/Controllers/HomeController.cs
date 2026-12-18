@@ -10,6 +10,7 @@ namespace ANQS.COMP019.Web.Controllers;
 [Authorize(Policy = "ActiveUser")]
 public class HomeController(
     IUserShellService userShellService,
+    IToDoService tasks,
     TimeProvider timeProvider,
     IAnnouncementService announcementService) : Controller
 {
@@ -55,23 +56,36 @@ public class HomeController(
 
     public async Task<IActionResult> Index()
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-        var mock = DashboardViewModel.CreateMock(_shell, KokuTime.ManilaNow(timeProvider));
-        var live = await announcementService.GetDashboardDataAsync(userId, _shell.Role);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
 
-        // Announcements, subject filters, and enrollment standing come from KokuDb;
-        // Deadlines, Schedule, and NextUp remain sample data until Calendar & To-Do services (#15) are wired.
+        var items = (await tasks.GetMyTasksAsync(userId))
+            .OrderBy(t => t.Calendar?.Deadline ?? DateTime.MaxValue)
+            .Select(t => new DeadlineItem
+            {
+                Id = t.ToDoID,
+                Title = t.Calendar?.Title ?? t.CustomTitle ?? "Task",
+                CourseCode = t.Calendar?.CourseCode ?? "General",
+                IsDone = t.Status == Models.Enums.ToDoStatus.Completed,
+                IsMissing = t.Status == Models.Enums.ToDoStatus.Missing,
+                DueLabel = t.Status.ToString(),
+                DueDetail = t.Calendar?.Deadline is DateTime due
+                    ? KokuTime.ToManila(due).ToString("ddd, MMM d, yyyy h:mm tt") : ""
+            }).ToList();
+
+        var live = await announcementService.GetDashboardDataAsync(userId, _shell.Role);
+        // Schedule and Next Up still use the Calendar preview. Task counts derive from the user's deadlines.
+        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KokuTime.ManilaZone);
         var model = new DashboardViewModel
         {
             Shell = _shell,
             CurrentUserId = userId,
-            NextUp = mock.NextUp,
+            NextUp = CalendarSeedStore.GetNextUp(now),
             SubjectFilters = live.SubjectFilters,
             ModalSubjects = live.ModalSubjects,
             Announcements = live.ActiveAnnouncements.ToList(),
-            Deadlines = mock.Deadlines,
-            Schedule = mock.Schedule,
-            CompletedTaskCount = mock.CompletedTaskCount,
+            Deadlines = items,
+            Schedule = CalendarSeedStore.GetDashboardSchedule(now),
             EnrollmentStatus = live.EnrollmentStatus,
             EnrolledSubjects = live.EnrolledSubjects,
             EnrolledSubjectCount = live.EnrolledSubjects.Count,

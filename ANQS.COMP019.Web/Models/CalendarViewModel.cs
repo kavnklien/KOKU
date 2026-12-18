@@ -296,7 +296,7 @@ public sealed class CalendarTaskItem
     /// <summary>"Class" or "Personal".</summary>
     public string Scope { get; set; } = "Personal";
 
-    public DateTimeOffset DueAt { get; set; }
+    public DateTimeOffset? DueAt { get; set; }
 
     /// <summary>Optional inclusive end date ("yyyy-MM-dd") for multi-day tasks.</summary>
     public string? EndDate { get; set; }
@@ -306,6 +306,8 @@ public sealed class CalendarTaskItem
     public bool IsUrgent { get; set; }
 
     public bool IsCompleted { get; set; }
+
+    public bool IsMissing { get; set; }
 
     public string Notes { get; set; } = string.Empty;
 

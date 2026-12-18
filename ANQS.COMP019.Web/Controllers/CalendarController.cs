@@ -1,25 +1,22 @@
 using System.Globalization;
+using System.Security.Claims;
 using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Models.Enums;
 using ANQS.COMP019.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ANQS.COMP019.Web.Controllers;
 
-// TODO (Issue #15 — backend handoff):
-// 1. Add class-level [Authorize] once ASP.NET Core Identity login flow is wired globally.
-// 2. Replace CalendarSeedStore with live KokuDb queries against ApplicationDbContext.Calendars
-//    (class schedules, multi-day exams/events & deadlines) and ApplicationDbContext.ToDos
-//    (personal progress & personal tasks).
-// 3. Wire [HttpPost] Create/Edit/Delete/ToggleComplete endpoints with [ValidateAntiForgeryToken]:
-//    - ToggleComplete & Personal task CRUD: [Authorize] — strictly scoped to currentUserId.
-//    - Class deadline / Schedule CRUD: [Authorize(Roles = "Admin,Officer")] — enforce ownership server-side:
-//      Admin can manage all Class/Schedule entries; Officer can only edit/delete Class/Schedule entries
-//      they created (entry.UserId == currentUserId && !authorIsAdmin — never Admin-created items).
-public class CalendarController(IUserShellService userShellService) : Controller
+[Authorize(Policy = "ActiveUser")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class CalendarController(
+    IUserShellService userShellService,
+    IToDoService toDoService,
+    TimeProvider timeProvider) : Controller
 {
-    // Release / production default: least privilege.
-    private UserShell _shell = UserShell.ForRole(UserRole.Student);
+    private UserShell? _shell;
 
 #if DEBUG
     private const string RoleCookie = "koku_role";
@@ -32,8 +29,7 @@ public class CalendarController(IUserShellService userShellService) : Controller
         UserRole? previewRole = null;
 
 #if DEBUG
-        // DEV ONLY: same ?role=Admin|Officer|Student preview resolver + cookie as HomeController and AnnouncementsController.
-        // Compiled out of Release builds so query-string preview never grants real permissions in production.
+        // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
         if (IsLocalHost())
         {
             if (TryParseRole(Request.Query["role"].ToString(), out var requested))
@@ -55,37 +51,47 @@ public class CalendarController(IUserShellService userShellService) : Controller
         }
 #endif
 
-        if (User.Identity?.IsAuthenticated == true)
-        {
-            _shell = await userShellService.BuildShellAsync(User, previewRole);
-        }
-        else
-        {
-            _shell = UserShell.ForRole(previewRole ?? ResolveRoleFromClaims());
-        }
-
+        _shell = await userShellService.BuildShellAsync(User, previewRole);
         ViewData["Shell"] = _shell;
         await next();
     }
 
-    // Explicit routes: default route defaults to Account/Login, so /Calendar needs explicit attributes.
     [HttpGet("/Calendar")]
     [HttpGet("/Calendar/Index")]
-    public IActionResult Index() => RenderCalendar(openCreateOnLoad: false);
+    public Task<IActionResult> Index() => RenderCalendar(openCreateOnLoad: false);
 
     [HttpGet("/Calendar/Create")]
-    public IActionResult Create() => RenderCalendar(openCreateOnLoad: true);
+    public Task<IActionResult> Create() => RenderCalendar(openCreateOnLoad: true);
 
-    private IActionResult RenderCalendar(bool openCreateOnLoad)
+    private async Task<IActionResult> RenderCalendar(bool openCreateOnLoad)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
+
+        var shell = _shell ?? await userShellService.BuildShellAsync(User);
+        ViewData["Shell"] = shell;
         ViewData["Active"] = "Calendar";
         ViewData["Title"] = "Calendar & Tasks";
 
-        var manilaNow = CalendarSeedStore.ManilaNow();
+        var manilaNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KokuTime.ManilaZone);
+        var tasks = (await toDoService.GetMyTasksAsync(userId))
+            .Select(t => new CalendarTaskItem
+            {
+                Id = t.ToDoID,
+                Title = t.Calendar?.Title ?? t.CustomTitle ?? "Task",
+                CourseCode = t.Calendar?.CourseCode ?? "General",
+                Scope = t.CalendarID.HasValue ? "Class" : "Personal",
+                DueAt = t.Calendar?.Deadline is DateTime utc
+                    ? new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)) : null,
+                IsCompleted = t.Status == ToDoStatus.Completed,
+                IsMissing = t.Status == ToDoStatus.Missing,
+                Notes = t.Calendar?.Body ?? string.Empty
+            }).ToList();
+
+        // The recurring timetable, exceptions and holidays still use the Calendar preview.
         var schedule = CalendarSeedStore.GetWeeklySchedule();
         var exceptions = CalendarSeedStore.GetScheduleExceptions(manilaNow);
         var events = CalendarSeedStore.GetSpecialEvents();
-        var tasks = CalendarSeedStore.GetTasks(_shell, manilaNow);
         var isEmptyPreview = false;
 
 #if DEBUG
@@ -102,8 +108,8 @@ public class CalendarController(IUserShellService userShellService) : Controller
 
         var model = new CalendarViewModel
         {
-            Role = _shell.Role,
-            CurrentUserName = _shell.FullName,
+            Role = shell.Role,
+            CurrentUserName = shell.FullName,
             TodayDayKey = CalendarSeedStore.DayKeyFor(manilaNow),
             TodayIsoDate = manilaNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ReferenceNow = manilaNow,
@@ -116,13 +122,6 @@ public class CalendarController(IUserShellService userShellService) : Controller
         };
 
         return View("Index", model);
-    }
-
-    private UserRole ResolveRoleFromClaims()
-    {
-        if (User.IsInRole("Admin")) return UserRole.Admin;
-        if (User.IsInRole("Officer")) return UserRole.Officer;
-        return UserRole.Student;
     }
 
 #if DEBUG
