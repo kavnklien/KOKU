@@ -3,6 +3,7 @@ using System.Data;
 using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models.Entities;
 using ANQS.COMP019.Web.Models.Enums;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ANQS.COMP019.Web.Services;
@@ -182,6 +183,27 @@ public class ToDoService(
 
         // Verify the creator's permissions.
         await EnsureCanManageTasksAsync(userId);
+
+        // Concurrent requests can both read an empty task set before either
+        // inserts. Serialize assignment per calendar across application instances.
+        // Commit or rollback automatically releases the transaction-owned lock.
+        var resource = $"Koku:AssignCalendarTasks:{calendarId}";
+        var lockResult = new SqlParameter(
+            "@lockResult", SqlDbType.Int) { Direction = ParameterDirection.Output };
+
+        await dbContext.Database.ExecuteSqlAsync($"""
+            EXEC {lockResult} = sys.sp_getapplock
+                @Resource = {resource},
+                @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction',
+                @LockTimeout = 10000
+            """);
+
+        if (lockResult.Value is not int code || code < 0)
+        {
+            throw new DBConcurrencyException(
+                "Task assignment is busy. Try again shortly.");
+        }
 
         // Retrieve the calendar entry.
         var calendar = await dbContext.Calendars

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
 using System.Security.Claims;
 using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models;
@@ -266,6 +267,10 @@ public class CalendarApiController(
         catch (UnauthorizedAccessException)
         {
             return Forbid();
+        }
+        catch (DBConcurrencyException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
         catch (KeyNotFoundException)
         {
