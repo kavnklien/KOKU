@@ -437,6 +437,8 @@
         var editingOccDate = '';
         var editingOrigDate = '';
         var editingIsRecurring = false;
+        var instructorManuallyEdited = false;
+        var lastAutoFilledInstructor = '';
         var deleteTarget = null;
         var cancelTarget = null; // { session, occDate, origDate }
         var dayModalYmd = TODAY_YMD;
@@ -2038,6 +2040,28 @@
             }
         }
 
+        function getSelectedCourseInstructor() {
+            if (!fCourse || fCourse.selectedIndex < 0) { return ''; }
+            var opt = fCourse.options[fCourse.selectedIndex];
+            return opt ? (opt.getAttribute('data-instructor') || '').trim() : '';
+        }
+
+        function syncInstructorFromCourse(forceOnSubjectSwitch) {
+            if (!fInstructor || !fCourse) { return; }
+            var mapped = getSelectedCourseInstructor();
+            if (forceOnSubjectSwitch) {
+                instructorManuallyEdited = false;
+                fInstructor.value = mapped;
+                lastAutoFilledInstructor = mapped;
+                return;
+            }
+            var cur = fInstructor.value.trim();
+            if (!instructorManuallyEdited && (!cur || cur === lastAutoFilledInstructor)) {
+                fInstructor.value = mapped;
+                lastAutoFilledInstructor = mapped;
+            }
+        }
+
         function syncFormTypeFields() {
             var type = selectedItemType();
             var isSched = type === 'Schedule';
@@ -2072,6 +2096,7 @@
                 if (isSched) {
                     formHeading.textContent = 'Add Schedule Entry';
                     formSubmit.textContent = 'Add Schedule Entry';
+                    syncInstructorFromCourse(false);
                 } else if (isClass) {
                     formHeading.textContent = 'Add Class Deadline';
                     formSubmit.textContent = 'Add Class Deadline';
@@ -2146,6 +2171,8 @@
             editingOccDate = '';
             editingOrigDate = '';
             editingIsRecurring = false;
+            instructorManuallyEdited = false;
+            lastAutoFilledInstructor = '';
             form.reset();
             clearAllErrors();
             setTypeRadiosDisabled(false);
@@ -2185,6 +2212,8 @@
             editingKind = 'task';
             editingId = task.id;
             editingIsRecurring = false;
+            instructorManuallyEdited = false;
+            lastAutoFilledInstructor = '';
             form.reset();
             clearAllErrors();
             if (elTypeFieldset) { elTypeFieldset.hidden = false; }
@@ -2219,6 +2248,8 @@
             fEndTime.value = eff.endTime || '15:30';
             fLocation.value = eff.location || '';
             fInstructor.value = eff.instructor || '';
+            lastAutoFilledInstructor = getSelectedCourseInstructor();
+            instructorManuallyEdited = !!(eff.instructor && eff.instructor.trim() !== lastAutoFilledInstructor);
             fNotes.value = eff.notes || '';
             if (fReason) { fReason.value = ex ? (ex.reason || '') : ''; }
             var modRadio = form.querySelector('input[name="Modality"][value="' + eff.modality + '"]');
@@ -2794,6 +2825,7 @@
                     if (s) { populateSessionFieldsForScope(s, selectedEditScope()); }
                 }
                 else if (e.target && e.target.name === 'Modality') { syncModalityLocation(); }
+                else if (e.target === fCourse) { syncInstructorFromCourse(true); }
                 else if (e.target === fRecurrence) { syncRecurrenceFields(); }
                 else if (e.target === fDueAt) { setError(fDueAt, dueErr, ''); syncDueClearBtn(); }
             });
@@ -2810,6 +2842,7 @@
             if (fStartTime) { fStartTime.addEventListener('input', function () { setError(fStartTime, timeErr, ''); setError(fEndTime, timeErr, ''); }); }
             if (fEndTime) { fEndTime.addEventListener('input', function () { setError(fStartTime, timeErr, ''); setError(fEndTime, timeErr, ''); }); }
             if (fLocation) { fLocation.addEventListener('input', function () { if (fLocation.value.trim()) { setError(fLocation, locErr, ''); } }); }
+            if (fInstructor) { fInstructor.addEventListener('input', function () { instructorManuallyEdited = true; }); }
         }
 
         if (cancelOv) {

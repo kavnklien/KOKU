@@ -304,6 +304,64 @@ public class DashboardSyncAndNotificationTests
         Assert.That(cookieA, Does.Not.Contain("user-alpha-123"));
     }
 
+    private sealed class SubjectStub(IReadOnlyList<SubjectSummaryItem> subjects) : ISubjectService
+    {
+        public Task<SubjectCatalogViewModel> GetCatalogAsync() =>
+            Task.FromResult(new SubjectCatalogViewModel { Subjects = subjects, ActiveCourseCount = subjects.Count });
+
+        public Task<SubjectCatalogViewModel> GetAdminCatalogAsync(string? tab = null, string? termFilter = null) => throw new NotSupportedException();
+        public Task<SubjectCatalogViewModel> GetStudentCoursesAsync(string userId) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> CreateFolderAsync(CreateCourseFolderViewModel model) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> EditFolderAsync(EditCourseFolderViewModel model) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> ArchiveFolderAsync(int folderId) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> RestoreFolderAsync(int folderId) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> ToggleShareLinkAsync(int folderId, bool enabled) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> RegenerateShareLinkAsync(int folderId) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> DeleteFolderAsync(int folderId) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> CreateAsync(CreateSubjectViewModel model) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> UpdateAsync(EditSubjectViewModel model) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> ArchiveAsync(string courseCode) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> RestoreAsync(string courseCode) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> DeleteAsync(string courseCode) => throw new NotSupportedException();
+        public Task<CourseFolderJoinViewModel> GetJoinFolderAsync(string token, string? currentUserId, bool isActiveUser) => throw new NotSupportedException();
+        public Task<SubjectOperationResult> JoinFolderAsync(string token, string userId, string enrollmentMode, IReadOnlyList<string>? selectedCourseCodes) => throw new NotSupportedException();
+    }
+
+    [Test]
+    public async Task CalendarPopulatesSubjectInstructorsAndSkipsBlankValues()
+    {
+        // Arrange
+        var fixture = new DashboardFixture(Array.Empty<ToDo>());
+        var subjects = new SubjectStub(
+        [
+            new SubjectSummaryItem { CourseCode = "COMP 019", CourseTitle = "Application Development", InstructorName = "  Prof. Sample One  " },
+            new SubjectSummaryItem { CourseCode = "MATH 018", CourseTitle = "Linear Algebra", InstructorName = "   " },
+            new SubjectSummaryItem { CourseCode = "GEED 008", CourseTitle = "Ethics", InstructorName = null }
+        ]);
+        var controller = new CalendarController(fixture, fixture, TimeProvider.System, subjectService: subjects, calendarService: fixture)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(
+                        [new Claim(ClaimTypes.NameIdentifier, "admin-1")], "Test"))
+                }
+            }
+        };
+
+        // Act
+        var model = (CalendarViewModel)((ViewResult)await controller.Index()).Model!;
+
+        // Assert
+        Assert.That(model.AvailableSubjects, Is.EqualTo(new[] { "General", "COMP 019", "MATH 018", "GEED 008" }));
+        Assert.That(model.SubjectInstructors, Has.Count.EqualTo(1));
+        Assert.That(model.SubjectInstructors["COMP 019"], Is.EqualTo("Prof. Sample One"));
+        Assert.That(model.SubjectInstructors.ContainsKey("MATH 018"), Is.False);
+        Assert.That(model.SubjectInstructors.ContainsKey("GEED 008"), Is.False);
+        Assert.That(model.SubjectInstructors.ContainsKey("General"), Is.False);
+    }
+
     [Test]
     public async Task NotificationsApiRequiresActiveUserAndAntiforgeryAndPersistsCookieOnMarkRead()
     {
