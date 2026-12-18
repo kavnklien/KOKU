@@ -51,8 +51,8 @@ public sealed class UserShell
             FirstName = firstName,
             StudentNumber = studentNumber,
             Role = role,
-            PendingApprovals = role == UserRole.Admin ? 3 : 0,
-            AnnouncementBadge = AnnouncementSeedStore.GetActiveCount(DateTimeOffset.Now)
+            PendingApprovals = 0,
+            AnnouncementBadge = 0
         };
     }
 }

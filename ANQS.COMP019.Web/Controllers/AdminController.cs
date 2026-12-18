@@ -85,10 +85,14 @@ public sealed class AdminController(IAdminService adminService) : Controller
             officerPosition,
             adminId);
 
+        var savedPosition = makeOfficer
+            ? (string.IsNullOrWhiteSpace(officerPosition) ? null : officerPosition.Trim())
+            : null;
+
         if (WantsJson())
         {
             return result.Succeeded
-                ? Ok(new { succeeded = true, isOfficer = makeOfficer })
+                ? Ok(new { succeeded = true, isOfficer = makeOfficer, officerPosition = savedPosition })
                 : BadRequest(new { succeeded = false, error = result.ErrorMessage });
         }
 

@@ -276,6 +276,15 @@
             </div>
             <h2 class="modal-title modal-title--center" id="rosterConfirmTitle"></h2>
             <p class="modal-text" id="rosterConfirmText"></p>
+            <div class="roster-pos-field" id="rosterPosField" hidden>
+                <label for="rosterPosition" class="roster-pos-label">Officer position</label>
+                <select id="rosterPosition" class="roster-select roster-pos-select">
+                    @foreach (var pos in RosterViewModel.OfficerPositions)
+                    {
+                        <option value="@pos">@pos</option>
+                    }
+                </select>
+            </div>
             <div class="modal-foot modal-foot--split">
                 <button type="button" class="mbtn mbtn--ghost" data-close>Cancel</button>
                 <button type="button" class="mbtn mbtn--primary" id="rosterConfirmBtn"></button>
@@ -543,12 +552,12 @@
                 b.setAttribute('aria-label', (on ? 'Remove officer role from ' : 'Assign officer role to ') + (row.dataset.name || ''));
             }
 
-            function setOfficer(row, on) {
+            function setOfficer(row, on, position) {
                 row.dataset.role = on ? 'officer' : 'student';
                 const pill = row.querySelector('.role-pill');
                 if (pill) {
                     pill.className = 'role-pill role-' + (on ? 'officer' : 'student');
-                    pill.textContent = on ? 'Class Officer' : 'Student';
+                    pill.textContent = on ? ((position || '').trim() || 'Class Officer') : 'Student';
                 }
                 labelRoleButton(row);
             }
@@ -610,6 +619,8 @@
             // Generic confirm dialog (icon switches between user-plus and user-x)
             const confirmDlg = $('rosterConfirm');
             const confirmBtn = $('rosterConfirmBtn');
+            const posField = $('rosterPosField');
+            const posSelect = $('rosterPosition');
             let onConfirm = null;
 
             const ICON_USER_PLUS = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3"/><path d="M19 8v6M16 11h6"/></svg>';
@@ -621,6 +632,8 @@
                 setText('rosterConfirmText', opts.text);
                 confirmBtn.textContent = opts.label;
                 confirmBtn.className = 'mbtn ' + (opts.danger ? 'mbtn--danger' : 'mbtn--primary');
+                if (posField) posField.hidden = !opts.showPosition;
+                if (posSelect && opts.showPosition) posSelect.value = 'Class Officer';
                 const icon = $('rosterConfirmIcon');
                 if (icon) {
                     icon.className = 'modal-icon ' + (opts.danger ? 'modal-icon--danger' : 'roster-icon');
@@ -715,15 +728,22 @@
                         text: making
                             ? name + ' will be able to post announcements and add schedule items.'
                             : name + ' will go back to a regular student account and lose posting and section roster access.',
-                        label: making ? 'Assign officer' : 'Remove officer', danger: !making,
+                        label: making ? 'Assign officer' : 'Remove officer',
+                        danger: !making,
+                        showPosition: making,
                         run: async () => {
                             try {
-                                await postAdmin('/Admin/SetOfficerRole', { userId, makeOfficer: String(making) });
-                                setOfficer(el, making);
+                                const selectedPosition = (making && posSelect) ? posSelect.value : '';
+                                const fields = making
+                                    ? { userId, makeOfficer: 'true', officerPosition: selectedPosition }
+                                    : { userId, makeOfficer: 'false' };
+                                const data = await postAdmin('/Admin/SetOfficerRole', fields);
+                                const savedPos = making ? (data.officerPosition || selectedPosition || 'Class Officer') : '';
+                                setOfficer(el, making, savedPos);
                                 sortDirectory();
                                 recount();
                                 apply();
-                                toast(making ? name + ' is now a Class Officer.' : name + ' is now a Student.');
+                                toast(making ? (name + ' is now assigned as ' + savedPos + '.') : (name + ' is now a Student.'));
                             } catch (err) {
                                 toast(err instanceof Error ? err.message : 'Role update failed.');
                             }

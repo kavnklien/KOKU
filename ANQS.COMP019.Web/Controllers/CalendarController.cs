@@ -1,5 +1,6 @@
 using System.Globalization;
 using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -15,7 +16,7 @@ namespace ANQS.COMP019.Web.Controllers;
 //    - Class deadline / Schedule CRUD: [Authorize(Roles = "Admin,Officer")] — enforce ownership server-side:
 //      Admin can manage all Class/Schedule entries; Officer can only edit/delete Class/Schedule entries
 //      they created (entry.UserId == currentUserId && !authorIsAdmin — never Admin-created items).
-public class CalendarController : Controller
+public class CalendarController(IUserShellService userShellService) : Controller
 {
     // Release / production default: least privilege.
     private UserShell _shell = UserShell.ForRole(UserRole.Student);
@@ -24,42 +25,47 @@ public class CalendarController : Controller
     private const string RoleCookie = "koku_role";
 #endif
 
-    public override void OnActionExecuting(ActionExecutingContext context)
+    public override async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next)
     {
+        UserRole? previewRole = null;
+
 #if DEBUG
         // DEV ONLY: same ?role=Admin|Officer|Student preview resolver + cookie as HomeController and AnnouncementsController.
         // Compiled out of Release builds so query-string preview never grants real permissions in production.
         if (IsLocalHost())
         {
-            var role = UserRole.Admin;
-
             if (TryParseRole(Request.Query["role"].ToString(), out var requested))
             {
-                role = requested;
-                Response.Cookies.Append(RoleCookie, role.ToString(), new CookieOptions
+                Response.Cookies.Append(RoleCookie, requested.ToString(), new CookieOptions
                 {
                     HttpOnly = true,
                     IsEssential = true,
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UtcNow.AddDays(1)
                 });
+                previewRole = requested;
             }
-            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) && TryParseRole(saved, out var remembered))
+            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
+                     TryParseRole(saved, out var remembered))
             {
-                role = remembered;
+                previewRole = remembered;
             }
+        }
+#endif
 
-            _shell = UserShell.ForRole(role);
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            _shell = await userShellService.BuildShellAsync(User, previewRole);
         }
         else
-#endif
         {
-            var role = ResolveRoleFromClaims();
-            _shell = UserShell.ForRole(role);
+            _shell = UserShell.ForRole(previewRole ?? ResolveRoleFromClaims());
         }
 
         ViewData["Shell"] = _shell;
-        base.OnActionExecuting(context);
+        await next();
     }
 
     // Explicit routes: default route defaults to Account/Login, so /Calendar needs explicit attributes.

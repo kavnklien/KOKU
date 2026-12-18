@@ -17,6 +17,7 @@ public sealed record RosterMember
     /// <summary>Blank for Officer views (RA 10173): the server never sends it to them.</summary>
     public string StudentNumber { get; init; } = string.Empty;
     public UserRole Role { get; init; } = UserRole.Student;
+    public string? OfficerPosition { get; init; }
     public MemberStatus Status { get; init; } = MemberStatus.Approved;
     /// <summary>"Regular" or "Irregular".</summary>
     public string EnrollmentStatus { get; init; } = "Regular";
@@ -36,7 +37,7 @@ public sealed record RosterMember
     public string RoleLabel => Role switch
     {
         UserRole.Admin => "Admin",
-        UserRole.Officer => "Class Officer",
+        UserRole.Officer => !string.IsNullOrWhiteSpace(OfficerPosition) ? OfficerPosition : "Class Officer",
         _ => "Student"
     };
 
@@ -70,6 +71,19 @@ public sealed record RosterMember
 public sealed class RosterViewModel
 {
     public static readonly IReadOnlyList<string> ValidFilters = new[] { "all", "pending", "approved", "officers", "irregular" };
+
+    public static readonly IReadOnlyList<string> OfficerPositions =
+    [
+        "Class Officer",
+        "Vice President",
+        "Secretary",
+        "Treasurer",
+        "Auditor",
+        "Project Manager",
+        "Creatives Head",
+        "Social Media Manager",
+        "KOKU Developer"
+    ];
 
     public UserShell Shell { get; init; } = UserShell.ForRole(UserRole.Student);
     public IReadOnlyList<RosterMember> Members { get; init; } = Array.Empty<RosterMember>();
