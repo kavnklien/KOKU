@@ -175,113 +175,118 @@ public class ToDoService(
         int calendarId,
         string userId)
     {
-        // Begin a transaction to protect the assignment
-        // operation against conflicting concurrent changes.
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable);
+        var strategy = dbContext.Database.CreateExecutionStrategy();
 
-        // Verify the creator's permissions.
-        await EnsureCanManageTasksAsync(userId);
-
-        // Concurrent requests can both read an empty task set before either
-        // inserts. Serialize assignment per calendar across application instances.
-        // Commit or rollback automatically releases the transaction-owned lock.
-        var resource = $"Koku:AssignCalendarTasks:{calendarId}";
-        var lockResult = new SqlParameter(
-            "@lockResult", SqlDbType.Int) { Direction = ParameterDirection.Output };
-
-        await dbContext.Database.ExecuteSqlAsync($"""
-            EXEC {lockResult} = sys.sp_getapplock
-                @Resource = {resource},
-                @LockMode = 'Exclusive',
-                @LockOwner = 'Transaction',
-                @LockTimeout = 10000
-            """);
-
-        if (lockResult.Value is not int code || code < 0)
+        return await strategy.ExecuteAsync(async () =>
         {
-            throw new DBConcurrencyException(
-                "Task assignment is busy. Try again shortly.");
-        }
+            // Begin a transaction to protect the assignment
+            // operation against conflicting concurrent changes.
+            await using var transaction =
+                await dbContext.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable);
 
-        // Retrieve the calendar entry.
-        var calendar = await dbContext.Calendars
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c =>
-                c.CalendarID == calendarId &&
-                !c.IsArchived);
+            // Verify the creator's permissions.
+            await EnsureCanManageTasksAsync(userId);
 
-        if (calendar is null)
-        {
-            throw new KeyNotFoundException(
-                "The calendar entry does not exist " +
-                "or has been archived.");
-        }
+            // Concurrent requests can both read an empty task set before either
+            // inserts. Serialize assignment per calendar across application instances.
+            // Commit or rollback automatically releases the transaction-owned lock.
+            var resource = $"Koku:AssignCalendarTasks:{calendarId}";
+            var lockResult = new SqlParameter(
+                "@lockResult", SqlDbType.Int) { Direction = ParameterDirection.Output };
 
-        // Require an explicit deadline for calendar tasks.
-        if (calendar.Deadline is null)
-        {
-            throw new ValidationException(
-                "A calendar entry must have a deadline " +
-                "before student tasks can be assigned.");
-        }
+            await dbContext.Database.ExecuteSqlAsync($"""
+                EXEC {lockResult} = sys.sp_getapplock
+                    @Resource = {resource},
+                    @LockMode = 'Exclusive',
+                    @LockOwner = 'Transaction',
+                    @LockTimeout = 10000
+                """);
 
-        // Identify approved and active class accounts.
-        var eligibleUsers = dbContext.Users
-            .Where(u =>
-                u.IsApproved &&
-                u.AccountStatus == "ACTIVE")
-
-            // Include recognized class roles.
-            .Where(u => dbContext.UserRoles.Any(ur =>
-                ur.UserId == u.Id &&
-                dbContext.Roles.Any(r =>
-                    r.Id == ur.RoleId &&
-                    (r.Name == Roles.Student ||
-                     r.Name == Roles.Officer ||
-                     r.Name == Roles.Admin))))
-
-            // Filter by subject enrollment when applicable.
-            .Where(u =>
-                calendar.CourseCode == null ||
-
-                dbContext.StudentSubjects.Any(ss =>
-                    ss.UserId == u.Id &&
-                    ss.CourseCode == calendar.CourseCode))
-
-            // Exclude users who already received this task.
-            .Where(u => !dbContext.ToDos.Any(t =>
-                t.UserId == u.Id &&
-                t.CalendarID == calendarId));
-
-        // Retrieve the eligible Identity user IDs.
-        var eligibleUserIds = await eligibleUsers
-            .Select(u => u.Id)
-            .ToListAsync();
-
-        // Construct the new student task records.
-        var tasks = eligibleUserIds
-            .Select(id => new ToDo
+            if (lockResult.Value is not int code || code < 0)
             {
-                UserId = id,
-                CalendarID = calendarId,
-                CustomTitle = null,
-                Status = ToDoStatus.Pending
-            })
-            .ToList();
+                throw new DBConcurrencyException(
+                    "Task assignment is busy. Try again shortly.");
+            }
 
-        // Insert the new tasks only when necessary.
-        if (tasks.Count > 0)
-        {
-            dbContext.ToDos.AddRange(tasks);
+            // Retrieve the calendar entry.
+            var calendar = await dbContext.Calendars
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c =>
+                    c.CalendarID == calendarId &&
+                    !c.IsArchived);
 
-            await dbContext.SaveChangesAsync();
-        }
+            if (calendar is null)
+            {
+                throw new KeyNotFoundException(
+                    "The calendar entry does not exist " +
+                    "or has been archived.");
+            }
 
-        // Complete the database transaction.
-        await transaction.CommitAsync();
+            // Require an explicit deadline for calendar tasks.
+            if (calendar.Deadline is null)
+            {
+                throw new ValidationException(
+                    "A calendar entry must have a deadline " +
+                    "before student tasks can be assigned.");
+            }
 
-        return tasks.Count;
+            // Identify approved and active class accounts.
+            var eligibleUsers = dbContext.Users
+                .Where(u =>
+                    u.IsApproved &&
+                    u.AccountStatus == "ACTIVE")
+
+                // Include recognized class roles.
+                .Where(u => dbContext.UserRoles.Any(ur =>
+                    ur.UserId == u.Id &&
+                    dbContext.Roles.Any(r =>
+                        r.Id == ur.RoleId &&
+                        (r.Name == Roles.Student ||
+                         r.Name == Roles.Officer ||
+                         r.Name == Roles.Admin))))
+
+                // Filter by subject enrollment when applicable.
+                .Where(u =>
+                    calendar.CourseCode == null ||
+
+                    dbContext.StudentSubjects.Any(ss =>
+                        ss.UserId == u.Id &&
+                        ss.CourseCode == calendar.CourseCode))
+
+                // Exclude users who already received this task.
+                .Where(u => !dbContext.ToDos.Any(t =>
+                    t.UserId == u.Id &&
+                    t.CalendarID == calendarId));
+
+            // Retrieve the eligible Identity user IDs.
+            var eligibleUserIds = await eligibleUsers
+                .Select(u => u.Id)
+                .ToListAsync();
+
+            // Construct the new student task records.
+            var tasks = eligibleUserIds
+                .Select(id => new ToDo
+                {
+                    UserId = id,
+                    CalendarID = calendarId,
+                    CustomTitle = null,
+                    Status = ToDoStatus.Pending
+                })
+                .ToList();
+
+            // Insert the new tasks only when necessary.
+            if (tasks.Count > 0)
+            {
+                dbContext.ToDos.AddRange(tasks);
+
+                await dbContext.SaveChangesAsync();
+            }
+
+            // Complete the database transaction.
+            await transaction.CommitAsync();
+
+            return tasks.Count;
+        });
     }
 }

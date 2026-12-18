@@ -29,12 +29,17 @@ public class CalendarService(
             // Exclude archived entries.
             .Where(c => !c.IsArchived)
 
-            // Include general events and enrolled subjects.
+            // Include general events, enrolled subjects, and all section entries for Admins/Officers.
             .Where(c =>
                 c.CourseCode == null ||
                 dbContext.StudentSubjects.Any(ss =>
                     ss.UserId == userId &&
-                    ss.CourseCode == c.CourseCode));
+                    ss.CourseCode == c.CourseCode) ||
+                (from ur in dbContext.UserRoles
+                 join r in dbContext.Roles on ur.RoleId equals r.Id
+                 where ur.UserId == userId &&
+                       (r.Name == Roles.Admin || r.Name == Roles.Officer)
+                 select ur.UserId).Any());
     }
 
     // Retrieve all visible calendar entries.
@@ -189,7 +194,7 @@ public class CalendarService(
         var courseCode =
             string.IsNullOrWhiteSpace(model.CourseCode)
                 ? null
-                : model.CourseCode.Trim();
+                : model.CourseCode.Trim().ToUpperInvariant();
 
         // Validate and retrieve the stored course code.
         if (courseCode is not null)
