@@ -1,0 +1,158 @@
+﻿@model ANQS.COMP019.Web.Models.AnnouncementsViewModel
+@using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
+@{
+    var sectionName = AppOptions.Value.SectionName;
+    var seed = Model.Items.Select(i => new
+    {
+        id = i.Id,
+        title = i.Title,
+        body = i.Body,
+        tag = i.Tag,
+        pinned = i.IsPinned,
+        urgent = i.IsUrgent,
+        author = i.AuthorName,
+        authorId = i.AuthorId,
+        role = i.AuthorRole,
+        ts = i.PostedAt,
+        expiresAt = i.ExpiresAt,
+        canManage = i.CanManage
+    }).ToList();
+}
+
+<div class="page ann-page" id="annPage" data-can-manage="@(Model.CanManage ? "true" : "false")">
+
+    <header class="ann-header">
+        <div class="ann-header-text">
+            <h1 class="ann-title" id="annHeading" tabindex="-1">Section Announcements</h1>
+            <p class="ann-subtitle">Official updates, deadlines, and reminders for @sectionName.</p>
+        </div>
+        @if (Model.CanManage)
+        {
+            <button type="button" class="ann-btn ann-btn-primary" id="annPostBtn" data-action="post">
+                <span class="ann-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14" /></svg></span>
+                <span>Post Announcement</span>
+            </button>
+        }
+    </header>
+
+    <div class="ann-stats" role="group" aria-label="Announcement summary">
+        <div class="ann-stat">
+            <span class="ann-stat-num" id="annCountTotal">0</span>
+            <span class="ann-stat-label">Active Bulletins</span>
+        </div>
+        <div class="ann-stat">
+            <span class="ann-stat-num" id="annCountPinned">0</span>
+            <span class="ann-stat-label">Pinned</span>
+        </div>
+        <div class="ann-stat">
+            <span class="ann-stat-num" id="annCountUrgent">0</span>
+            <span class="ann-stat-label">Urgent</span>
+        </div>
+    </div>
+
+    <section class="ann-toolbar" id="annToolbar" aria-label="Search and filter announcements">
+        <div class="ann-search">
+            <span class="ann-ico ann-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></span>
+            <label for="annSearch" class="ann-sr">Search announcements</label>
+            <input type="search" id="annSearch" class="ann-search-input" placeholder="Search announcements..." autocomplete="off" />
+        </div>
+
+        <div class="ann-filter-row">
+            <span class="ann-filter-label" id="annPriorityLabel">Priority</span>
+            <div class="ann-chips" role="group" aria-labelledby="annPriorityLabel">
+                <button type="button" class="ann-chip ann-chip-active" data-priority="all" aria-pressed="true">All</button>
+                <button type="button" class="ann-chip" data-priority="pinned" aria-pressed="false">Pinned</button>
+                <button type="button" class="ann-chip" data-priority="urgent" aria-pressed="false">Urgent</button>
+                @if (Model.CanManage)
+                {
+                    <button type="button" class="ann-chip ann-chip-expired" data-priority="expired" aria-pressed="false">
+                        <span>Expired</span>
+                        <span class="ann-chip-count" id="annExpiredCount">0</span>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="ann-filter-row">
+            <span class="ann-filter-label" id="annTagLabel">Subject</span>
+            <div class="ann-chips ann-chips-scroll" role="group" aria-labelledby="annTagLabel">
+                @foreach (var t in Model.FilterTags)
+                {
+                    <button type="button" class="ann-chip@(t == "All" ? " ann-chip-active" : "")" data-tag="@t" aria-pressed="@(t == "All" ? "true" : "false")">@t</button>
+                }
+            </div>
+        </div>
+    </section>
+
+    <div class="ann-results-bar" id="annResultsBar" hidden>
+        <div class="ann-results-left">
+            <p class="ann-result-count" id="annLive" role="status" aria-live="polite"></p>
+            <button type="button" class="ann-clear-pill" id="annClearBar" data-action="clear" hidden>
+                <span class="ann-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+                <span>Clear filters</span>
+            </button>
+        </div>
+        <div class="ann-sort">
+            <label for="annSort" class="ann-sort-label">Sort</label>
+            <select id="annSort" class="ann-sort-select" aria-label="Sort announcements">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="expiring">Expiring soon</option>
+            </select>
+        </div>
+    </div>
+
+    <section class="ann-pinned" id="annPinnedSection" aria-labelledby="annPinnedHeading" hidden>
+        <div class="ann-section-head">
+            <span class="ann-ico ann-section-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" /></svg></span>
+            <h2 class="ann-section-title" id="annPinnedHeading">Pinned Bulletins</h2>
+            <span class="ann-section-count" id="annPinnedCount"></span>
+        </div>
+        <div class="ann-grid" id="annPinnedGrid"></div>
+    </section>
+
+    <section class="ann-recent" id="annRecentSection" aria-labelledby="annRecentHeading" hidden>
+        <div class="ann-section-head">
+            <h2 class="ann-section-title" id="annRecentHeading">Recent Updates</h2>
+            <span class="ann-section-count" id="annRecentCount"></span>
+        </div>
+        <div class="ann-grid" id="annRecentGrid"></div>
+    </section>
+
+    @if (Model.CanManage)
+    {
+        <section class="ann-expired" id="annExpiredSection" aria-labelledby="annExpiredHeading" hidden>
+            <div class="ann-section-head ann-section-head-wrap">
+                <div class="ann-section-head-main">
+                    <span class="ann-ico ann-section-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+                    <h2 class="ann-section-title" id="annExpiredHeading">Expired Bulletins</h2>
+                    <span class="ann-section-count" id="annExpiredSectionCount"></span>
+                </div>
+                <p class="ann-section-note">Hidden from students. Extend or clear the expiration date to repost.</p>
+            </div>
+            <div class="ann-grid" id="annExpiredGrid"></div>
+        </section>
+    }
+
+    <div class="ann-empty" id="annEmpty" hidden></div>
+</div>
+
+@await Html.PartialAsync("_AnnouncementModals", new AnnouncementModalsViewModel
+{
+    CanManage = Model.CanManage,
+    Subjects = Model.AvailableSubjects
+})
+
+@section Scripts {
+    <script src="~/js/announcements.js" asp-append-version="true"></script>
+    <script>
+        window.KokuAnnouncements.init({
+            mode: 'board',
+            rootId: 'annPage',
+            canManage: @(Model.CanManage ? "true" : "false"),
+            me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
+            items: @Json.Serialize(seed)
+        });
+    </script>
+}

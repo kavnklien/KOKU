@@ -1,8 +1,397 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model ANQS.COMP019.Web.Models.DashboardViewModel
+@inject Microsoft.Extensions.Options.IOptions<ANQS.COMP019.Web.Models.KokuAppOptions> AppOptions
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Active"] = "Dashboard";
+    var shell = Model.Shell;
+    var sectionName = AppOptions.Value.SectionName;
+    var sectionLabelUpper = sectionName.ToUpperInvariant();
+    var doneInList = Model.DoneTaskCount;
+    var hasAnnouncements = Model.Announcements.Any();
+    var hasDeadlines = Model.Deadlines.Any();
+    var hasSchedule = Model.Schedule.Any();
+
+    var annSeed = Model.Announcements.Select(i => new
+    {
+        id = i.Id,
+        title = i.Title,
+        body = i.Body,
+        tag = i.Tag,
+        pinned = i.IsPinned,
+        urgent = i.IsUrgent,
+        author = i.AuthorName,
+        authorId = i.AuthorId,
+        role = i.AuthorRole,
+        ts = i.PostedAt,
+        expiresAt = i.ExpiresAt,
+        canManage = i.CanManage
+    }).ToList();
+}
+@* Role-specific hero actions: Admin and Officer post content, Officers also add schedule/task items,
+   Students get the calendar and their deadlines. ?role= switching is a Debug/localhost-only preview helper
+   (see _Layout and HomeController); real authorization will come from Identity role claims. *@
+
+<div class="page" id="dashBoardPage">
+    @* ---------- Hero ---------- *@
+    <section class="hero-banner" aria-labelledby="heroTitle">
+        <div class="hero-main">
+            <span class="hero-badge">@sectionLabelUpper SECTION HUB</span>
+            <h1 id="heroTitle">Welcome back, @shell.FirstName!</h1>
+            <p>Stay on top of @sectionName class announcements, upcoming deadlines, and daily schedules in one organized place.</p>
+            <div class="hero-actions">
+                @if (shell.CanManage)
+                {
+                    <a class="btn btn-light" href="/Announcements" data-action="post">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Post Announcement
+                    </a>
+                    @if (shell.IsOfficer)
+                    {
+                        <a class="btn btn-ghost" href="/Calendar/Create">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            Add Schedule / Task
+                        </a>
+                    }
+                    <a class="btn btn-ghost" href="/Calendar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        View Calendar
+                    </a>
+                }
+                else
+                {
+                    <a class="btn btn-light" href="/Calendar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        View Calendar
+                    </a>
+                    <a class="btn btn-ghost" href="#deadlines">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+                        My Deadlines
+                    </a>
+                }
+            </div>
+        </div>
+
+        <aside class="focus-card" aria-label="Upcoming class">
+            <p class="focus-label"><span class="focus-dot" aria-hidden="true"></span>@Model.NextUp.Label</p>
+            <h2>@Model.NextUp.Title</h2>
+            <p class="focus-meta">@(string.IsNullOrWhiteSpace(Model.NextUp.Room) ? Model.NextUp.When : $"{Model.NextUp.When} · {Model.NextUp.Room}")</p>
+            <a class="focus-link" href="@Model.NextUp.DetailsUrl">@(string.IsNullOrWhiteSpace(Model.NextUp.Room) ? "Open Calendar & Tasks" : "Open Details")
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </a>
+        </aside>
+    </section>
+
+    @* ---------- KPI row (each card is a link) ---------- *@
+    <section class="kpis" aria-label="Overview">
+        <a class="kpi" href="/Announcements">
+            <div class="kpi-body">
+                <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Section Bulletins</p>
+                <p class="kpi-value"><span id="kpiPinned">@Model.PinnedCount</span> Pinned <span class="sep" aria-hidden="true">·</span> <span id="kpiUrgent">@Model.UrgentCount</span> Urgent</p>
+                <p class="kpi-sub">Active @sectionName announcements</p>
+                <span class="kpi-cue">View all
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+            </div>
+            <div class="kpi-icon kpi-icon--mint" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+            </div>
+        </a>
+
+        <a class="kpi" href="/Calendar">
+            <div class="kpi-body">
+                <p class="kpi-label"><span class="dot dot--amber" aria-hidden="true"></span>Tasks &amp; Deadlines</p>
+                <p class="kpi-value"><span id="kpiPending">@Model.PendingTaskCount</span> Pending <span class="sep" aria-hidden="true">·</span> <span id="kpiDone">@Model.CompletedTaskCount</span> Completed</p>
+                <p class="kpi-sub">Synced with your enrolled subjects</p>
+                <span class="kpi-cue">Open tasks
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+            </div>
+            <div class="kpi-icon kpi-icon--amber" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+            </div>
+        </a>
+
+        @if (shell.IsAdmin)
+        {
+            <a class="kpi kpi--alert" href="/Roster?filter=pending">
+                <div class="kpi-body">
+                    <p class="kpi-label"><span class="dot dot--red" aria-hidden="true"></span>Pending Approvals</p>
+                    <p class="kpi-value">@shell.PendingApprovals Pending Approvals</p>
+                    <p class="kpi-sub">Account &amp; change requests</p>
+                    <span class="kpi-cue">Review
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
+                </div>
+                <div class="kpi-icon kpi-icon--red" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8" /><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3" /><path d="M19 8v6M16 11h6" /></svg>
+                </div>
+            </a>
+        }
+        else
+        {
+            @* Opens the enrollment modal when JS is available; falls back to /Settings otherwise. *@
+            <a class="kpi" id="enrollBtn" href="/Settings" aria-haspopup="dialog">
+                <div class="kpi-body">
+                    <p class="kpi-label"><span class="dot dot--teal" aria-hidden="true"></span>Enrollment Standing</p>
+                    <p class="kpi-value">@Model.EnrollmentStatus <span class="sep" aria-hidden="true">·</span> @Model.EnrolledSubjectCount/@Model.TotalSubjectCount Subjects</p>
+                    <p class="kpi-sub">@sectionName Enrollment Standing</p>
+                    <span class="kpi-cue">View details
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
+                </div>
+                <div class="kpi-icon kpi-icon--green" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6l-7-3z" /><path d="m9 12 2.2 2.2L15 10.5" /></svg>
+                </div>
+            </a>
+        }
+    </section>
+
+    @* ---------- Main grid ---------- *@
+    <div class="main-grid">
+        <section class="panel board ann-scope" aria-labelledby="boardTitle">
+            <div class="panel-head board-head">
+                <h2 id="boardTitle" tabindex="-1">Section Announcements</h2>
+                <div class="search" id="dashSearchWrap" hidden="@(!hasAnnouncements)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-3.5-3.5" /></svg>
+                    <input type="search" id="annSearch" placeholder="Search announcements..." aria-label="Search announcements" autocomplete="off" />
+                </div>
+            </div>
+
+            <div class="filters" id="annFilters" role="group" aria-label="Filter by subject" hidden="@(!hasAnnouncements)">
+                <button type="button" class="chip is-active" data-filter="All" aria-pressed="true">All</button>
+                @foreach (var code in Model.SubjectFilters)
+                {
+                    <button type="button" class="chip" data-filter="@code" aria-pressed="false">@code</button>
+                }
+            </div>
+
+            <div class="ann-grid dash-ann-grid" id="annGrid" hidden="@(!hasAnnouncements)"></div>
+
+            <div class="ann-empty" id="annEmpty" hidden></div>
+
+            @* Day-1 empty state (shown when zero active announcements exist) *@
+            <div class="empty-state" id="dashDayOneEmpty" hidden="@hasAnnouncements">
+                <div class="empty-badge" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
+                </div>
+                <h3 class="empty-title">No announcements posted yet</h3>
+                @if (shell.CanManage)
+                {
+                    <p class="empty-text">Click 'Post Announcement' above to share the first @sectionName update.</p>
+                    <a class="btn btn-solid" href="/Announcements" data-action="post">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Post Announcement
+                    </a>
+                }
+                else
+                {
+                    <p class="empty-text">You're all caught up! New bulletins from your class officers will appear here.</p>
+                }
+            </div>
+        </section>
+
+        <div class="side-stack">
+            <section class="panel" id="deadlines" aria-labelledby="deadlinesTitle">
+                <div class="panel-head panel-head--tight">
+                    <h2 id="deadlinesTitle">Upcoming Deadlines</h2>
+                    <a class="link-more" href="/Calendar">View all <span aria-hidden="true">→</span></a>
+                </div>
+
+                @if (hasDeadlines)
+                {
+                    <div class="panel-sub">
+                        <span>Personal progress checklist</span>
+                        <span class="count-pill" aria-live="polite"><span id="deadlineCount">@Model.PendingTaskCount</span> Pending<span id="deadlineDoneWrap" hidden="@(doneInList == 0)"> · <span id="deadlineDone">@doneInList</span> Done</span></span>
+                    </div>
+                    <ul class="deadlines">
+                        @foreach (var d in Model.Deadlines)
+                        {
+                            <li class="deadline @(d.IsDone ? "is-done" : "")">
+                                <label>
+                                    <input type="checkbox" class="deadline-check" data-task-id="@d.Id" checked="@d.IsDone" />
+                                    <span class="box" aria-hidden="true"></span>
+                                    <span class="deadline-text">
+                                        <span class="deadline-title">@d.Title</span>
+                                        <span class="deadline-tags">
+                                            <span class="course-pill">@d.CourseCode</span>
+                                            @if (d.IsDone)
+                                            {
+                                                <span class="done-pill">Completed</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="due due--@d.Tone">@d.DueLabel</span>
+                                            }
+                                        </span>
+                                        @* Exact date/time only, so the line never repeats the pill text. *@
+                                        @if (!string.IsNullOrWhiteSpace(d.DueDetail))
+                                        {
+                                            <span class="deadline-when">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                                                <span>@d.DueDetail</span>
+                                            </span>
+                                        }
+                                    </span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                    <p class="panel-note">Ticking an item only tracks your own progress. It doesn't submit your work.</p>
+                }
+                else
+                {
+                    <div class="empty-state empty-state--sm">
+                        <div class="empty-badge" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4.5h6M9 11l1.8 1.8L14.5 9M9 17h6" /></svg>
+                        </div>
+                        <h3 class="empty-title">No upcoming deadlines</h3>
+                        <p class="empty-text">Enjoy the breather! New tasks for your enrolled subjects will appear here.</p>
+                    </div>
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="scheduleTitle">
+                <div class="panel-head">
+                    <h2 id="scheduleTitle">Today's Class Schedule</h2>
+                </div>
+
+                @if (hasSchedule)
+                {
+                    <ul class="schedule">
+                        @foreach (var s in Model.Schedule)
+                        {
+                            <li class="slot@(s.IsCancelled ? " slot--cancelled" : "")">
+                                <div class="slot-time">@s.TimeSlot</div>
+                                <div class="slot-body">
+                                    <div class="slot-top">
+                                        <span class="course-pill">@s.CourseCode</span>
+                                        @if (s.IsCancelled)
+                                        {
+                                            <span class="modality modality--cancelled">Cancelled</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="modality modality--@s.Modality.ToLowerInvariant()">@s.Modality</span>
+                                            @if (s.IsModified)
+                                            {
+                                                <span class="modality modality--rescheduled">Rescheduled</span>
+                                            }
+                                        }
+                                    </div>
+                                    <div class="slot-title">@s.Title</div>
+                                    <div class="slot-meta">@s.Room · @s.Instructor</div>
+                                    @if (!string.IsNullOrWhiteSpace(s.StatusNote))
+                                    {
+                                        <div class="slot-note">@s.StatusNote</div>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="empty-state empty-state--sm">
+                        <div class="empty-badge" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+                        </div>
+                        <h3 class="empty-title">No classes scheduled today</h3>
+                        <p class="empty-text">Open <a class="link-more" href="/Calendar">Calendar &amp; Tasks</a> to check upcoming deadlines and tasks.</p>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+@* Shared Announcement Modals (View Details, Create/Edit, Delete + Toast) *@
+@await Html.PartialAsync("_AnnouncementModals", new ANQS.COMP019.Web.Models.AnnouncementModalsViewModel
+{
+    CanManage = shell.CanManage,
+    Subjects = Model.ModalSubjects
+})
+
+@if (!shell.IsAdmin)
+{
+    @* ---------- Enrollment standing modal (Officer / Student) ---------- *@
+    <dialog class="modal modal--sm" id="enrollModal" aria-labelledby="enrollTitle">
+        <div class="modal-card">
+            <div class="modal-head">
+                <span class="status-pill">@Model.EnrollmentStatus · @Model.EnrolledSubjectCount/@Model.TotalSubjectCount Subjects</span>
+                <button type="button" class="modal-close" data-close aria-label="Close enrollment details">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <h2 class="modal-title" id="enrollTitle">Your @sectionName enrollment</h2>
+            <p class="modal-meta">You are enrolled in these subjects. Announcements and deadlines are filtered to match.</p>
+            <ul class="subject-list">
+                @foreach (var code in Model.EnrolledSubjects)
+                {
+                    <li>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                        <span>@code</span>
+                    </li>
+                }
+            </ul>
+            <p class="modal-text modal-text--small">Need a change? Ask the Class President to update your enrollment.</p>
+            <div class="modal-foot">
+                <button type="button" class="mbtn mbtn--primary" data-close>Close</button>
+            </div>
+        </div>
+    </dialog>
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@section Scripts {
+    <script src="~/js/announcements.js" asp-append-version="true"></script>
+    <script>
+        window.KokuAnnouncements.init({
+            mode: 'dashboard',
+            rootId: 'dashBoardPage',
+            canManage: @(shell.CanManage ? "true" : "false"),
+            me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(shell.FullName), role: @Json.Serialize(shell.Role.ToString()) },
+            items: @Json.Serialize(annSeed)
+        });
+
+        (() => {
+            const $ = id => document.getElementById(id);
+            const openDialog = d => { if (d && typeof d.showModal === 'function' && !d.open) d.showModal(); };
+
+            // ---- Enrollment standing modal (Esc is native) ----
+            document.querySelectorAll('dialog.modal').forEach(d => {
+                d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+                d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
+            });
+
+            const enrollBtn = $('enrollBtn');
+            const enrollModal = $('enrollModal');
+            if (enrollBtn && enrollModal) {
+                enrollBtn.addEventListener('click', ev => {
+                    ev.preventDefault();
+                    openDialog(enrollModal);
+                });
+            }
+
+            // ---- Deadlines checklist (personal progress only; absent on the empty state) ----
+            const checks = Array.from(document.querySelectorAll('.deadline-check'));
+            checks.forEach(c => c.addEventListener('change', async () => {
+                const action = c.checked ? 'complete' : 'reopen';
+                checks.forEach(box => box.disabled = true);
+                try {
+                    const token = await fetch('@Url.Content("~/api/calendar/antiforgery")', { cache: 'no-store' });
+                    if (!token.ok) throw new Error();
+                    const { headerName, requestToken } = await token.json();
+                    const result = await fetch(`@Url.Content("~/api/todos/")${c.dataset.taskId}/${action}`, {
+                        method: 'POST', headers: { [headerName]: requestToken }, redirect: 'error'
+                    });
+                    if (result.status !== 204) throw new Error();
+                    // Reload authoritative statuses and counts, including overdue tasks.
+                    window.location.reload();
+                } catch {
+                    c.checked = !c.checked;
+                    checks.forEach(box => box.disabled = false);
+                    window.alert('Could not confirm the change. Refresh to check your task status.');
+                }
+            }));
+        })();
+    </script>
+}

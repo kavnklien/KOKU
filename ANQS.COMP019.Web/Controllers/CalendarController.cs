@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Security.Claims;
+using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Models.Enums;
+using ANQS.COMP019.Web.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+
+namespace ANQS.COMP019.Web.Controllers;
+
+[Authorize(Policy = "ActiveUser")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class CalendarController(
+    IUserShellService userShellService,
+    IToDoService toDoService,
+    TimeProvider timeProvider,
+    ISubjectService? subjectService = null) : Controller
+{
+    private UserShell? _shell;
+
+#if DEBUG
+    private const string RoleCookie = "koku_role";
+#endif
+
+    public override async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next)
+    {
+        UserRole? previewRole = null;
+
+#if DEBUG
+        // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
+        if (IsLocalHost())
+        {
+            if (TryParseRole(Request.Query["role"].ToString(), out var requested))
+            {
+                Response.Cookies.Append(RoleCookie, requested.ToString(), new CookieOptions
+                {
+                    HttpOnly = true,
+                    IsEssential = true,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(1)
+                });
+                previewRole = requested;
+            }
+            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
+                     TryParseRole(saved, out var remembered))
+            {
+                previewRole = remembered;
+            }
+        }
+#endif
+
+        _shell = await userShellService.BuildShellAsync(User, previewRole);
+        ViewData["Shell"] = _shell;
+        await next();
+    }
+
+    [HttpGet("/Calendar")]
+    [HttpGet("/Calendar/Index")]
+    public Task<IActionResult> Index() => RenderCalendar(openCreateOnLoad: false);
+
+    [HttpGet("/Calendar/Create")]
+    public Task<IActionResult> Create() => RenderCalendar(openCreateOnLoad: true);
+
+    private async Task<IActionResult> RenderCalendar(bool openCreateOnLoad)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
+
+        var shell = _shell ?? await userShellService.BuildShellAsync(User);
+        ViewData["Shell"] = shell;
+        ViewData["Active"] = "Calendar";
+        ViewData["Title"] = "Calendar & Tasks";
+
+        var manilaNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KokuTime.ManilaZone);
+        var tasks = (await toDoService.GetMyTasksAsync(userId))
+            .Select(t => new CalendarTaskItem
+            {
+                Id = t.ToDoID,
+                Title = t.Calendar?.Title ?? t.CustomTitle ?? "Task",
+                CourseCode = t.Calendar?.CourseCode ?? "General",
+                Scope = t.CalendarID.HasValue ? "Class" : "Personal",
+                DueAt = t.Calendar?.Deadline is DateTime utc
+                    ? new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)) : null,
+                IsCompleted = t.Status == ToDoStatus.Completed,
+                IsMissing = t.Status == ToDoStatus.Missing,
+                Notes = t.Calendar?.Body ?? string.Empty
+            }).ToList();
+
+        var availableSubjects = new List<string> { "General" };
+        if (subjectService is not null)
+        {
+            var catalog = await subjectService.GetCatalogAsync();
+            foreach (var subject in catalog.Subjects)
+            {
+                if (!string.IsNullOrWhiteSpace(subject.CourseCode) &&
+                    !availableSubjects.Contains(subject.CourseCode, StringComparer.OrdinalIgnoreCase))
+                {
+                    availableSubjects.Add(subject.CourseCode);
+                }
+            }
+        }
+
+        // Static Philippine national holidays only; no hardcoded dump classes or fake exams.
+        var schedule = new List<CalendarClassSession>();
+        var exceptions = new List<ScheduleException>();
+        var events = CalendarSeedStore.GetSpecialEvents();
+        var isEmptyPreview = false;
+
+#if DEBUG
+        // Day-1 empty state preview (localhost only): /Calendar?empty=1
+        if (IsLocalHost() && Request.Query["empty"] == "1")
+        {
+            schedule = new List<CalendarClassSession>();
+            exceptions = new List<ScheduleException>();
+            events = new List<CalendarSpecialEvent>();
+            tasks = new List<CalendarTaskItem>();
+            isEmptyPreview = true;
+        }
+#endif
+
+        var model = new CalendarViewModel
+        {
+            Role = shell.Role,
+            CurrentUserName = shell.FullName,
+            TodayDayKey = CalendarSeedStore.DayKeyFor(manilaNow),
+            TodayIsoDate = manilaNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ReferenceNow = manilaNow,
+            OpenCreateOnLoad = openCreateOnLoad,
+            IsEmptyPreview = isEmptyPreview,
+            AvailableSubjects = availableSubjects,
+            Schedule = schedule,
+            Exceptions = exceptions,
+            Events = events,
+            Tasks = tasks
+        };
+
+        return View("Index", model);
+    }
+
+#if DEBUG
+    private bool IsLocalHost()
+    {
+        var host = Request.Host.Host;
+        return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host == "127.0.0.1";
+    }
+
+    private static bool TryParseRole(string? value, out UserRole role)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "admin": role = UserRole.Admin; return true;
+            case "officer": role = UserRole.Officer; return true;
+            case "student": role = UserRole.Student; return true;
+            default: role = UserRole.Student; return false;
+        }
+    }
+#endif
+}

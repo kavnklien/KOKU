@@ -1,0 +1,995 @@
+﻿@model ANQS.COMP019.Web.Models.RosterViewModel
+@using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
+@{
+    // ViewData["Title"], ["Active"] and ["Shell"] are set by RosterController.
+    var isAdmin = Model.IsAdmin;
+    var sectionName = AppOptions.Value.SectionName;
+
+    // Pending queue: oldest request first (FIFO), so nobody waits behind newer sign-ups.
+    var pending = Model.Members.Where(m => m.IsPending)
+        .OrderBy(m => m.RequestedOn ?? DateTime.MaxValue).ToList();
+
+    // Directory default: Surname (A-Z), then first name, even before JavaScript runs.
+    var approved = Model.Members.Where(m => !m.IsPending)
+        .OrderBy(m => m.LastName, StringComparer.CurrentCultureIgnoreCase)
+        .ThenBy(m => m.FirstName, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    var snRequests = isAdmin ? Model.PendingStudentNumberChanges : Array.Empty<PendingStudentNumberRequest>();
+    var pwRequests = isAdmin ? Model.PendingPasswordChanges : Array.Empty<PendingPasswordChangeRequest>();
+    var initialRoleFilter = Model.InitialFilter is "officers" or "irregular" ? Model.InitialFilter : "all";
+}
+
+@if (isAdmin)
+{
+    <form id="rosterAntiForgery" method="post" hidden>@Html.AntiForgeryToken()</form>
+}
+
+<div class="page roster-page" data-initial-filter="@Model.InitialFilter">
+    @* ---------- Header + flat non-interactive summary stats ---------- *@
+    <header class="roster-head">
+        <div class="roster-head-text">
+            <h1 class="roster-title">@sectionName Section Roster</h1>
+            @if (isAdmin)
+            {
+                <p class="roster-sub">Approve new registrations, review account change requests, assign class officers, and reset passwords.</p>
+            }
+            else
+            {
+                <p class="roster-sub">A read-only directory of your section. Student numbers and account actions are visible to the Class President only.</p>
+            }
+        </div>
+        <div class="roster-stats" aria-label="Section summary">
+            @if (isAdmin)
+            {
+                <span class="roster-stat roster-stat--warn"><strong id="statPending">@Model.TotalPendingCount</strong> Pending</span>
+            }
+            <span class="roster-stat"><strong id="statApproved">@Model.ApprovedCount</strong> Approved</span>
+            <span class="roster-stat"><strong id="statOfficers">@Model.OfficerCount</strong> Officers</span>
+        </div>
+    </header>
+
+    @if (isAdmin)
+    {
+        @* ---------- Pending approvals queue (Admin only), oldest request first ---------- *@
+        <section class="roster-queue @(pending.Count == 0 ? "is-clear" : "")" id="rosterQueue" aria-labelledby="queueTitle">
+            <div class="roster-queue-head">
+                <div>
+                    <h2 id="queueTitle">Pending account approvals</h2>
+                    <p>Check each name and student number against the class list before you approve. Oldest requests are listed first.</p>
+                </div>
+                <span class="count-pill"><span id="queueCount">@pending.Count</span> pending</span>
+            </div>
+            <div class="roster-queue-list" id="rosterQueueList">
+                @foreach (var m in pending)
+                {
+                    <article class="roster-req roster-item"
+                             data-id="@m.Id" data-status="pending" data-role="student"
+                             data-standing="@m.StandingCss" data-name="@m.FullName"
+                             data-first="@m.FirstName" data-last="@m.LastName" data-given="@m.GivenNames"
+                             data-sn="@m.StudentNumber"
+                             data-subjects="@string.Join(",", m.Subjects)" data-search="@m.SearchKey">
+                        <div class="roster-who">
+                            <span class="avatar roster-avatar" aria-hidden="true">@m.Initials</span>
+                            <div class="roster-who-text">
+                                <div class="roster-name"><strong class="roster-last">@m.LastNameUpper</strong>, @m.GivenNames</div>
+                                <div class="roster-sn">@m.StudentNumber</div>
+                            </div>
+                        </div>
+                        <div class="roster-standing">
+                            <span class="roster-standing-pill is-@m.StandingCss">@m.EnrollmentStatus</span>
+                            @if (m.IsIrregular)
+                            {
+                                <span class="roster-chips">
+                                    @foreach (var s in m.Subjects)
+                                    {
+                                        <span class="course-pill">@s</span>
+                                    }
+                                </span>
+                            }
+                        </div>
+                        <div class="roster-when">Requested @m.RequestedAt</div>
+                        <div class="roster-actions">
+                            <button type="button" class="roster-btn roster-btn--approve" data-act="approve" aria-label="Approve @m.FullName">Approve</button>
+                            <button type="button" class="roster-btn roster-btn--reject" data-act="reject" aria-label="Reject @m.FullName">Reject</button>
+                        </div>
+                    </article>
+                }
+            </div>
+            <p class="roster-queue-empty" id="rosterQueueEmpty" hidden="@(pending.Count > 0)">You're all caught up. There are no pending account requests.</p>
+        </section>
+
+        @* ---------- Pending student number change requests (Admin only, hidden when empty) ---------- *@
+        <section class="roster-queue roster-sn-queue" id="rosterSnQueue" aria-labelledby="snQueueTitle" hidden="@(snRequests.Count == 0)">
+            <div class="roster-queue-head">
+                <div>
+                    <h2 id="snQueueTitle">Pending student number changes</h2>
+                    <p>Verify each requested PUP Student Number before approving. Approving updates the member's login immediately.</p>
+                </div>
+                <span class="count-pill"><span id="snQueueCount">@snRequests.Count</span> pending</span>
+            </div>
+            <div class="roster-queue-list" id="rosterSnQueueList">
+                @foreach (var req in snRequests)
+                {
+                    <article class="roster-req roster-sn-req"
+                             data-id="@req.UserId"
+                             data-name="@req.FullName"
+                             data-current="@req.CurrentStudentNumber"
+                             data-requested="@req.RequestedStudentNumber">
+                        <div class="roster-who">
+                            <span class="avatar roster-avatar" aria-hidden="true">@req.Initials</span>
+                            <div class="roster-who-text">
+                                <div class="roster-name">@req.FullName</div>
+                                <div class="roster-sn-diff">
+                                    <span>@req.CurrentStudentNumber</span>
+                                    <span class="roster-sn-arrow" aria-hidden="true">&rarr;</span>
+                                    <strong class="roster-sn-new">@req.RequestedStudentNumber</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="roster-when">Requested @req.RequestedAt</div>
+                        <div class="roster-actions">
+                            <button type="button" class="roster-btn roster-btn--approve" data-act="approve-sn" aria-label="Approve student number change for @req.FullName">Approve</button>
+                            <button type="button" class="roster-btn roster-btn--reject" data-act="reject-sn" aria-label="Reject student number change for @req.FullName">Reject</button>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        @* ---------- Pending password change requests (Admin only, hidden when empty; NO passwords or hashes ever shown) ---------- *@
+        <section class="roster-queue roster-pw-queue" id="rosterPwQueue" aria-labelledby="pwQueueTitle" hidden="@(pwRequests.Count == 0)">
+            <div class="roster-queue-head">
+                <div>
+                    <h2 id="pwQueueTitle">Pending password change requests</h2>
+                    <p>Confirm the request with the student before approving. Approving applies their new password and signs out older sessions.</p>
+                </div>
+                <span class="count-pill"><span id="pwQueueCount">@pwRequests.Count</span> pending</span>
+            </div>
+            <div class="roster-queue-list" id="rosterPwQueueList">
+                @foreach (var req in pwRequests)
+                {
+                    <article class="roster-req roster-sn-req roster-pw-req"
+                             data-id="@req.UserId"
+                             data-name="@req.FullName"
+                             data-sn="@req.StudentNumber">
+                        <div class="roster-who">
+                            <span class="avatar roster-avatar" aria-hidden="true">@req.Initials</span>
+                            <div class="roster-who-text">
+                                <div class="roster-name">@req.FullName</div>
+                                <div class="roster-sn">@req.StudentNumber</div>
+                            </div>
+                        </div>
+                        <div class="roster-when">Requested @req.RequestedAt</div>
+                        <div class="roster-actions">
+                            <button type="button" class="roster-btn roster-btn--approve" data-act="approve-pw" aria-label="Approve password change for @req.FullName">Approve</button>
+                            <button type="button" class="roster-btn roster-btn--reject" data-act="reject-pw" aria-label="Reject password change for @req.FullName">Reject</button>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+
+    @* ---------- Approved directory + consolidated single masterlist control bar ---------- *@
+    <section class="panel roster-dir" id="rosterDirectory" aria-labelledby="dirTitle">
+        <div class="panel-head roster-dir-head">
+            <div class="roster-dir-title-wrap">
+                <h2 id="dirTitle">@(isAdmin ? "Approved members" : "Section directory")</h2>
+                <span class="count-pill" id="dirCountPill" aria-live="polite"><span id="dirCount">@approved.Count</span> <span id="dirCountUnit">shown</span></span>
+            </div>
+            <button type="button" class="roster-btn roster-btn--ghost roster-btn--sm" id="rosterClearTop" hidden>Clear filters</button>
+        </div>
+
+        <div class="roster-dir-controls" role="region" aria-label="Filter approved members">
+            <div class="search roster-dir-search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-3.5-3.5" /></svg>
+                <input type="search" id="rosterSearch" autocomplete="off"
+                       placeholder="@(isAdmin ? "Search by name or student number..." : "Search by name...")"
+                       aria-label="@(isAdmin ? "Search by name or student number" : "Search by name")" />
+            </div>
+
+            <select id="rosterSubjectFilter" class="roster-select roster-dir-select" aria-label="Filter by subject">
+                <option value="">All Subjects</option>
+                @foreach (var subj in Model.SubjectOptions)
+                {
+                    <option value="@subj.CourseCode" data-course="@subj.CourseCode" data-count="@subj.EnrolledCount">@subj.CourseCode — @subj.EnrolledCount enrolled</option>
+                }
+            </select>
+
+            <select id="rosterRoleFilter" class="roster-select roster-dir-select" aria-label="Filter by role or standing" data-initial="@initialRoleFilter">
+                <option value="all" selected="@(initialRoleFilter == "all")">All</option>
+                <option value="officers" selected="@(initialRoleFilter == "officers")">Class Officers</option>
+                <option value="irregular" selected="@(initialRoleFilter == "irregular")">Irregular</option>
+            </select>
+
+            <label class="roster-sort" for="rosterSort">
+                <span class="sr-only">Sort by</span>
+                <select id="rosterSort" class="roster-select roster-dir-select" aria-label="Sort members">
+                    <option value="last-asc" selected>Sort: Surname (A–Z)</option>
+                    <option value="last-desc">Sort: Surname (Z–A)</option>
+                    <option value="role">Sort: Role</option>
+                    <option value="standing">Sort: Standing</option>
+                </select>
+            </label>
+        </div>
+
+        @* The header row and every member row share one grid template (see .roster-cols / .roster-row in the CSS). *@
+        <div class="roster-cols @(isAdmin ? "roster-cols--admin" : "")" id="rosterCols" aria-hidden="true">
+            <span>Member</span>
+            <span>Role</span>
+            <span>Enrollment standing</span>
+            @if (isAdmin)
+            {
+                <span class="roster-col-end">Actions</span>
+            }
+        </div>
+
+        <ul class="roster-list @(isAdmin ? "roster-list--admin" : "")" id="rosterList">
+            @foreach (var m in approved)
+            {
+                <li class="roster-row roster-item @(m.IsCurrentUser ? "is-self" : "")"
+                    data-id="@m.Id" data-status="approved" data-role="@m.RoleCss"
+                    data-standing="@m.StandingCss" data-name="@m.FullName"
+                    data-first="@m.FirstName" data-last="@m.LastName" data-given="@m.GivenNames"
+                    data-sn="@m.StudentNumber"
+                    data-subjects="@string.Join(",", m.Subjects)"
+                    data-search="@m.SearchKey">
+                    <div class="roster-who">
+                        <span class="avatar roster-avatar" aria-hidden="true">@m.Initials</span>
+                        <div class="roster-who-text">
+                            <div class="roster-name">
+                                <strong class="roster-last">@m.LastNameUpper</strong>, @m.GivenNames
+                                @if (m.IsCurrentUser)
+                                {
+                                    <span class="roster-you">You</span>
+                                }
+                            </div>
+                            @if (isAdmin)
+                            {
+                                <div class="roster-sn">@m.StudentNumber</div>
+                            }
+                        </div>
+                    </div>
+                    <div class="roster-role">
+                        <span class="role-pill role-@m.RoleCss">@m.RoleLabel</span>
+                    </div>
+                    <div class="roster-standing">
+                        <span class="roster-standing-pill is-@m.StandingCss">@m.EnrollmentStatus</span>
+                        @* TODO (team decision): ask our panel whether Officers need each Irregular student's individual subjects
+                           or only the "Irregular" label. If label only, hide this chip block for non-admins (RA 10173 data minimization). *@
+                        @if (m.IsIrregular)
+                        {
+                            <span class="roster-chips">
+                                @foreach (var s in m.Subjects)
+                                {
+                                    <span class="course-pill">@s</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                    @if (isAdmin)
+                    {
+                        <div class="roster-actions">
+                            @if (m.IsCurrentUser)
+                            {
+                                <span class="roster-self">This is you</span>
+                            }
+                            else if (m.Role == UserRole.Admin)
+                            {
+                                <span class="roster-self">Class President</span>
+                            }
+                            else
+                            {
+                                var isOfficer = m.Role == UserRole.Officer;
+                                <button type="button" class="roster-btn roster-btn--ghost" data-act="role" data-officer="@(isOfficer ? "true" : "false")"
+                                        aria-label="@(isOfficer ? "Remove officer role from" : "Assign officer role to") @m.FullName">
+                                    @(isOfficer ? "Remove officer" : "Assign officer")
+                                </button>
+                                <button type="button" class="roster-btn roster-btn--ghost" data-act="reset" aria-label="Reset password for @m.FullName">Reset password</button>
+                                <button type="button" class="roster-btn roster-btn--remove" data-act="remove" aria-label="Remove @m.FullName from section">Remove</button>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+
+        @* ---------- Inline empty state (no matches / Day 1) ---------- *@
+        <div class="empty-state roster-dir-empty" id="rosterEmpty" hidden>
+            <div class="empty-badge" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.4 3.2-5.2 6.5-5.2s5.7 1.8 6.5 5.2" /><path d="M16 5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.7.7 2.7 2.3 3 5.2" /></svg>
+            </div>
+            <h3 class="empty-title" id="rosterEmptyTitle">No members match your filters</h3>
+            <p class="empty-text" id="rosterEmptyText">Try a different search, subject, or role filter to see approved members.</p>
+            <button type="button" class="mbtn mbtn--ghost" id="rosterClear">Clear filters</button>
+        </div>
+    </section>
+</div>
+
+<div class="roster-toast" id="rosterToast" role="status" aria-live="polite">
+    <span id="rosterToastText"></span>
+    <button type="button" class="roster-toast-close" id="rosterToastClose" aria-label="Dismiss notification">&times;</button>
+</div>
+
+@if (isAdmin)
+{
+    @* Template used when a pending request is approved, so the new row matches the server-rendered rows. *@
+    <template id="rosterRowTpl">
+        <li class="roster-row roster-item" data-status="approved" data-role="student">
+            <div class="roster-who">
+                <span class="avatar roster-avatar" aria-hidden="true"></span>
+                <div class="roster-who-text">
+                    <div class="roster-name"></div>
+                    <div class="roster-sn"></div>
+                </div>
+            </div>
+            <div class="roster-role"><span class="role-pill role-student">Student</span></div>
+            <div class="roster-standing">
+                <span class="roster-standing-pill"></span>
+                <span class="roster-chips"></span>
+            </div>
+            <div class="roster-actions">
+                <button type="button" class="roster-btn roster-btn--ghost" data-act="role" data-officer="false">Assign officer</button>
+                <button type="button" class="roster-btn roster-btn--ghost" data-act="reset">Reset password</button>
+                <button type="button" class="roster-btn roster-btn--remove" data-act="remove">Remove</button>
+            </div>
+        </li>
+    </template>
+
+    @* ---------- Confirm modal (reject / assign / remove officer) ---------- *@
+    <dialog class="modal modal--sm" id="rosterConfirm" aria-labelledby="rosterConfirmTitle" aria-describedby="rosterConfirmText">
+        <div class="modal-card">
+            <div class="modal-icon roster-icon" id="rosterConfirmIcon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8" /><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3" /><path d="M19 8v6M16 11h6" /></svg>
+            </div>
+            <h2 class="modal-title modal-title--center" id="rosterConfirmTitle"></h2>
+            <p class="modal-text" id="rosterConfirmText"></p>
+            <div class="roster-pos-field" id="rosterPosField" hidden>
+                <label for="rosterPosition" class="roster-pos-label">Officer position</label>
+                <select id="rosterPosition" class="roster-select roster-pos-select">
+                    @foreach (var pos in RosterViewModel.OfficerPositions)
+                    {
+                        <option value="@pos">@pos</option>
+                    }
+                </select>
+            </div>
+            <div class="modal-foot modal-foot--split">
+                <button type="button" class="mbtn mbtn--ghost" data-close>Cancel</button>
+                <button type="button" class="mbtn mbtn--primary" id="rosterConfirmBtn"></button>
+            </div>
+        </div>
+    </dialog>
+
+    @* ---------- Temporary password modal: one-time content, so backdrop click and Esc are disabled (data-lock) ---------- *@
+    <dialog class="modal modal--sm" id="rosterReset" data-lock="true" aria-labelledby="rosterResetTitle">
+        <div class="modal-card">
+            <div class="modal-head">
+                <span class="status-pill">Password reset</span>
+                <button type="button" class="modal-close" data-close aria-label="Close password reset">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <h2 class="modal-title" id="rosterResetTitle">Temporary password</h2>
+            <p class="roster-gen">Generated for <strong id="rosterResetName"></strong></p>
+            <p class="modal-meta">Share this with the student in person or by direct message. It is shown only now.</p>
+            <div class="roster-pw">
+                <code id="rosterPw" class="roster-pw-code" tabindex="0" aria-label="Temporary password"></code>
+                <button type="button" class="roster-btn roster-btn--approve" id="rosterCopy">Copy</button>
+            </div>
+            <p class="roster-notice">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+                @* The backend still sets the MustChangePassword flag; the student-facing copy stays in plain English. *@
+                <span>The student will be required to choose a new password the next time they log in.</span>
+            </p>
+            <div class="modal-foot">
+                <button type="button" class="mbtn mbtn--primary" data-close>Done</button>
+            </div>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const $ = id => document.getElementById(id);
+            const openDialog = d => { if (d && typeof d.showModal === 'function' && !d.open) d.showModal(); };
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // ---- Dialogs: close buttons + backdrop click + Esc. Locked dialogs (data-lock) close only via their buttons. ----
+            document.querySelectorAll('dialog.modal').forEach(d => {
+                const locked = d.hasAttribute('data-lock');
+                d.addEventListener('click', ev => { if (!locked && ev.target === d) d.close(); });
+                if (locked) {
+                    d.addEventListener('cancel', ev => ev.preventDefault());
+                    d.addEventListener('keydown', ev => { if (ev.key === 'Escape') ev.preventDefault(); });
+                }
+                d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
+            });
+
+            // ---- Toast (bottom-right, closable, auto-dismiss) ----
+            const toastEl = $('rosterToast'), toastText = $('rosterToastText'), toastClose = $('rosterToastClose');
+            let toastTimer = 0;
+            function hideToast() { window.clearTimeout(toastTimer); if (toastEl) toastEl.classList.remove('is-show'); }
+            function toast(msg) {
+                if (!toastEl || !toastText) return;
+                toastText.textContent = msg;
+                toastEl.classList.add('is-show');
+                window.clearTimeout(toastTimer);
+                toastTimer = window.setTimeout(hideToast, 5000);
+            }
+            if (toastClose) toastClose.addEventListener('click', hideToast);
+            if (toastEl) {
+                toastEl.addEventListener('mouseenter', () => window.clearTimeout(toastTimer));
+                toastEl.addEventListener('mouseleave', () => {
+                    window.clearTimeout(toastTimer);
+                    toastTimer = window.setTimeout(hideToast, 2500);
+                });
+            }
+
+            // ---- Search + consolidated subject / role / sort filters ----
+            const pageEl = document.querySelector('.roster-page');
+            const search = $('rosterSearch');
+            const subjectSel = $('rosterSubjectFilter');
+            const roleSel = $('rosterRoleFilter');
+            const sortSel = $('rosterSort');
+            const queueSec = $('rosterQueue');
+            const queueEmpty = $('rosterQueueEmpty');
+            const snQueueSec = $('rosterSnQueue');
+            const snQueueList = $('rosterSnQueueList');
+            const pwQueueSec = $('rosterPwQueue');
+            const pwQueueList = $('rosterPwQueueList');
+            const colsEl = $('rosterCols');
+            const listEl = $('rosterList');
+            const emptyBox = $('rosterEmpty');
+            const clearTop = $('rosterClearTop');
+            const items = () => Array.from(document.querySelectorAll('.roster-item'));
+            const approvedRows = () => listEl ? Array.from(listEl.querySelectorAll(':scope > .roster-item')) : [];
+            const ROLE_RANK = { admin: 0, officer: 1, student: 2 };
+            let q = '';
+            let subjectFilter = subjectSel ? (subjectSel.value || '') : '';
+            let roleFilter = roleSel ? (roleSel.value || 'all') : 'all';
+
+            function setText(id, v) { const e = $(id); if (e) e.textContent = String(v); }
+
+            function memberSubjects(el) {
+                return (el.dataset.subjects || '')
+                    .split(',')
+                    .map(s => s.trim().toUpperCase())
+                    .filter(Boolean);
+            }
+
+            function matchesApproved(el) {
+                const r = el.dataset.role, st = el.dataset.standing;
+                const okRole = roleFilter === 'all'
+                    || (roleFilter === 'officers' && r === 'officer')
+                    || (roleFilter === 'irregular' && st === 'irregular');
+                const okSubject = !subjectFilter || memberSubjects(el).includes(subjectFilter.toUpperCase());
+                const okQuery = !q || (el.dataset.search || '').includes(q);
+                return okRole && okSubject && okQuery;
+            }
+
+            function syncSubjectCounts() {
+                if (!subjectSel) return;
+                const approved = approvedRows();
+                const counts = Object.create(null);
+                approved.forEach(row => {
+                    new Set(memberSubjects(row)).forEach(code => {
+                        counts[code] = (counts[code] || 0) + 1;
+                    });
+                });
+                Array.from(subjectSel.options).forEach(opt => {
+                    const code = opt.dataset.course;
+                    if (!code) return;
+                    const count = counts[code.toUpperCase()] || 0;
+                    opt.dataset.count = String(count);
+                    opt.textContent = code + ' \u2014 ' + count + ' enrolled';
+                });
+            }
+
+            function recount() {
+                const all = items();
+                const pendAccounts = all.filter(i => i.dataset.status === 'pending').length;
+                const pendSn = snQueueList ? snQueueList.querySelectorAll('.roster-sn-req:not(.roster-pw-req)').length : 0;
+                const pendPw = pwQueueList ? pwQueueList.querySelectorAll('.roster-pw-req').length : 0;
+                const totalPend = pendAccounts + pendSn + pendPw;
+                const approved = all.length - pendAccounts;
+                setText('statPending', totalPend);
+                setText('queueCount', pendAccounts);
+                setText('statApproved', approved);
+                setText('statOfficers', all.filter(i => i.dataset.status === 'approved' && i.dataset.role === 'officer').length);
+                // keep the sidebar badge in _Layout in sync; hide it at 0
+                const badge = $('navPendingBadge');
+                if (badge) {
+                    badge.textContent = String(totalPend);
+                    badge.hidden = totalPend === 0;
+                    badge.setAttribute('aria-label', totalPend + ' pending approvals');
+                }
+                if (queueSec) {
+                    queueSec.classList.toggle('is-clear', pendAccounts === 0);
+                }
+                if (queueEmpty) {
+                    queueEmpty.hidden = pendAccounts > 0;
+                }
+                syncSubjectCounts();
+            }
+
+            function recountSnQueue() {
+                if (!snQueueSec || !snQueueList) return;
+                const count = snQueueList.querySelectorAll('.roster-sn-req').length;
+                setText('snQueueCount', count);
+                snQueueSec.hidden = count === 0;
+            }
+
+            function recountPwQueue() {
+                if (!pwQueueSec || !pwQueueList) return;
+                const count = pwQueueList.querySelectorAll('.roster-pw-req').length;
+                setText('pwQueueCount', count);
+                pwQueueSec.hidden = count === 0;
+            }
+
+            function removePendingRequestsForUser(userId, includeSn) {
+                if (pwQueueList) {
+                    pwQueueList.querySelectorAll('.roster-pw-req').forEach(card => {
+                        if (card.dataset.id === userId) card.remove();
+                    });
+                    recountPwQueue();
+                }
+                if (includeSn && snQueueList) {
+                    snQueueList.querySelectorAll('.roster-sn-req').forEach(card => {
+                        if (card.dataset.id === userId) card.remove();
+                    });
+                    recountSnQueue();
+                }
+            }
+
+            // Surname, then first name. Surnames come from data-last (never split from the full name).
+            const cmp = (a, b) => (a || '').localeCompare(b || '', undefined, { sensitivity: 'base' });
+            const bySurname = (a, b) => cmp(a.dataset.last, b.dataset.last) || cmp(a.dataset.first, b.dataset.first);
+
+            function sortDirectory() {
+                if (!listEl) return;
+                const mode = sortSel ? sortSel.value : 'last-asc';
+                const rank = el => ROLE_RANK[el.dataset.role || 'student'] ?? 2;
+                const rows = approvedRows();
+                rows.sort((a, b) => {
+                    if (mode === 'last-desc') return bySurname(b, a);
+                    if (mode === 'role') return (rank(a) - rank(b)) || bySurname(a, b);
+                    if (mode === 'standing') {
+                        const sa = a.dataset.standing === 'regular' ? 0 : 1, sb = b.dataset.standing === 'regular' ? 0 : 1;
+                        return (sa - sb) || bySurname(a, b);
+                    }
+                    return bySurname(a, b);
+                });
+                rows.forEach(r => listEl.appendChild(r));
+            }
+
+            function apply() {
+                const rows = approvedRows();
+                let va = 0;
+                rows.forEach(el => {
+                    const show = matchesApproved(el);
+                    el.hidden = !show;
+                    if (show) va++;
+                });
+
+                const hasFilter = q !== '' || subjectFilter !== '' || roleFilter !== 'all';
+                setText('dirCount', va);
+                setText('dirCountUnit', subjectFilter ? 'enrolled' : 'shown');
+                if (clearTop) clearTop.hidden = !hasFilter;
+                if (colsEl) colsEl.hidden = va === 0;
+                if (listEl) listEl.hidden = va === 0;
+
+                if (emptyBox) {
+                    emptyBox.hidden = va > 0;
+                    if (va === 0) {
+                        const totalApproved = rows.length;
+                        if (totalApproved === 0) {
+                            setText('rosterEmptyTitle', 'No approved members yet');
+                            setText('rosterEmptyText', 'Students appear here after they register and are approved for ' + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(sectionName)) + '.');
+                        } else if (subjectFilter) {
+                            setText('rosterEmptyTitle', 'No approved members enrolled in ' + subjectFilter);
+                            setText('rosterEmptyText', 'Try another subject or clear the filters to view everyone in the section.');
+                        } else {
+                            setText('rosterEmptyTitle', 'No members match your filters');
+                            setText('rosterEmptyText', 'Try a different name or clear the filters to see everyone.');
+                        }
+                        const clear = $('rosterClear');
+                        if (clear) clear.hidden = totalApproved === 0 || !hasFilter;
+                    }
+                }
+            }
+
+            function clearAll() {
+                q = '';
+                subjectFilter = '';
+                roleFilter = 'all';
+                if (search) { search.value = ''; search.focus(); }
+                if (subjectSel) subjectSel.value = '';
+                if (roleSel) roleSel.value = 'all';
+                apply();
+            }
+
+            if (search) search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); apply(); });
+            if (subjectSel) subjectSel.addEventListener('change', () => { subjectFilter = subjectSel.value || ''; apply(); });
+            if (roleSel) roleSel.addEventListener('change', () => { roleFilter = roleSel.value || 'all'; apply(); });
+            if (sortSel) sortSel.addEventListener('change', sortDirectory);
+            const clearBtn = $('rosterClear');
+            if (clearBtn) clearBtn.addEventListener('click', clearAll);
+            if (clearTop) clearTop.addEventListener('click', clearAll);
+
+            // ---- Admin live actions (/Admin/* via fetch + antiforgery token) ----
+            const tokenInput = document.querySelector('#rosterAntiForgery input[name="__RequestVerificationToken"]');
+            const antiForgeryToken = tokenInput ? tokenInput.value : '';
+
+            async function postAdmin(url, fields) {
+                const body = new URLSearchParams(fields);
+                if (antiForgeryToken) body.set('__RequestVerificationToken', antiForgeryToken);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                    },
+                    body: body.toString()
+                });
+                let payload = null;
+                try { payload = await res.json(); } catch (e) { payload = null; }
+                if (!res.ok || !payload || !payload.succeeded) {
+                    throw new Error((payload && payload.error) ? payload.error : 'Action could not be completed.');
+                }
+                return payload;
+            }
+
+            const initialsOf = (first, last) => {
+                const f = (first || '').trim(), l = (last || '').trim();
+                return ((f[0] || '') + (l[0] || '')).toUpperCase() || '?';
+            };
+
+            function removeItem(el) { el.remove(); recount(); apply(); }
+
+            function flash(row) {
+                if (row.hidden) return;
+                row.classList.add('roster-flash');
+                row.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+                window.setTimeout(() => row.classList.remove('roster-flash'), 2200);
+            }
+
+            function labelRoleButton(row) {
+                const b = row.querySelector('[data-act="role"]');
+                if (!b) return;
+                const on = row.dataset.role === 'officer';
+                b.textContent = on ? 'Remove officer' : 'Assign officer';
+                b.dataset.officer = String(on);
+                b.setAttribute('aria-label', (on ? 'Remove officer role from ' : 'Assign officer role to ') + (row.dataset.name || ''));
+            }
+
+            function setOfficer(row, on, position) {
+                row.dataset.role = on ? 'officer' : 'student';
+                const pill = row.querySelector('.role-pill');
+                if (pill) {
+                    pill.className = 'role-pill role-' + (on ? 'officer' : 'student');
+                    pill.textContent = on ? ((position || '').trim() || 'Class Officer') : 'Student';
+                }
+                labelRoleButton(row);
+            }
+
+            const tpl = $('rosterRowTpl');
+            const dirList = $('rosterList');
+
+            function approve(card) {
+                if (!tpl || !dirList) return;
+                const d = card.dataset;
+                const irregular = d.standing === 'irregular';
+                const li = tpl.content.firstElementChild;
+                if (!li) return;
+                const row = li.cloneNode(true);
+                row.dataset.id = d.id || '';
+                row.dataset.name = d.name || '';
+                row.dataset.first = d.first || '';
+                row.dataset.last = d.last || '';
+                row.dataset.given = d.given || '';
+                row.dataset.sn = d.sn || '';
+                row.dataset.standing = d.standing || 'regular';
+                row.dataset.subjects = d.subjects || '';
+                row.dataset.search = d.search || '';
+                row.querySelector('.roster-avatar').textContent = initialsOf(d.first, d.last);
+
+                // "DELA CRUZ, Juan Miguel": bold upper-case surname, then the given names
+                const nameEl = row.querySelector('.roster-name');
+                const last = document.createElement('strong');
+                last.className = 'roster-last';
+                last.textContent = (d.last || '').toUpperCase();
+                nameEl.replaceChildren(last, document.createTextNode(', ' + (d.given || '')));
+
+                row.querySelector('.roster-sn').textContent = d.sn || '';
+                const pill = row.querySelector('.roster-standing-pill');
+                pill.textContent = irregular ? 'Irregular' : 'Regular';
+                pill.classList.add(irregular ? 'is-irregular' : 'is-regular');
+                const box = row.querySelector('.roster-chips');
+                if (irregular) {
+                    (d.subjects || '').split(',').filter(Boolean).forEach(code => {
+                        const s = document.createElement('span');
+                        s.className = 'course-pill';
+                        s.textContent = code;
+                        box.appendChild(s);
+                    });
+                } else {
+                    box.remove();
+                }
+                labelRoleButton(row);
+                const reset = row.querySelector('[data-act="reset"]');
+                if (reset) reset.setAttribute('aria-label', 'Reset password for ' + (d.name || ''));
+                const remove = row.querySelector('[data-act="remove"]');
+                if (remove) remove.setAttribute('aria-label', 'Remove ' + (d.name || '') + ' from section');
+                dirList.appendChild(row);
+                card.remove();
+                sortDirectory();   // lands in the right surname slot
+                recount();
+                apply();
+                flash(row);
+                toast((d.name || 'Student') + ' approved. They can now log in.');
+            }
+
+            // Generic confirm dialog (icon switches between user-plus and user-x)
+            const confirmDlg = $('rosterConfirm');
+            const confirmBtn = $('rosterConfirmBtn');
+            const posField = $('rosterPosField');
+            const posSelect = $('rosterPosition');
+            let onConfirm = null;
+
+            const ICON_USER_PLUS = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3"/><path d="M19 8v6M16 11h6"/></svg>';
+            const ICON_USER_X = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.5 20c.8-3.4 3.3-5.3 7-5.3s6.2 1.9 7 5.3"/><path d="m17 8 5 5M22 8l-5 5"/></svg>';
+
+            function ask(opts) {
+                if (!confirmDlg || !confirmBtn) return;
+                setText('rosterConfirmTitle', opts.title);
+                setText('rosterConfirmText', opts.text);
+                confirmBtn.textContent = opts.label;
+                confirmBtn.className = 'mbtn ' + (opts.danger ? 'mbtn--danger' : 'mbtn--primary');
+                if (posField) posField.hidden = !opts.showPosition;
+                if (posSelect && opts.showPosition) posSelect.value = 'Class Officer';
+                const icon = $('rosterConfirmIcon');
+                if (icon) {
+                    icon.className = 'modal-icon ' + (opts.danger ? 'modal-icon--danger' : 'roster-icon');
+                    icon.innerHTML = opts.danger ? ICON_USER_X : ICON_USER_PLUS; // trusted constants only
+                }
+                onConfirm = opts.run;
+                openDialog(confirmDlg);
+            }
+            if (confirmBtn && confirmDlg) {
+                confirmBtn.addEventListener('click', () => {
+                    const run = onConfirm;
+                    onConfirm = null;
+                    confirmDlg.close();
+                    if (run) run();
+                });
+                confirmDlg.addEventListener('close', () => { onConfirm = null; });
+            }
+
+            // Temporary password modal
+            const resetDlg = $('rosterReset');
+            const pwEl = $('rosterPw');
+            const copyBtn = $('rosterCopy');
+            let copyTimer = 0;
+
+            function showReset(row, temporaryPassword) {
+                if (!resetDlg || !pwEl) return;
+                setText('rosterResetName', row.dataset.name || 'this student');
+                pwEl.textContent = temporaryPassword || '';
+                if (copyBtn) copyBtn.textContent = 'Copy';
+                openDialog(resetDlg);
+            }
+
+            if (copyBtn && pwEl) copyBtn.addEventListener('click', async () => {
+                const text = pwEl.textContent || '';
+                let ok = false;
+                try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+                if (!ok) {
+                    const r = document.createRange();
+                    r.selectNodeContents(pwEl);
+                    const sel = window.getSelection();
+                    if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+                    copyBtn.textContent = 'Press Ctrl+C';
+                } else {
+                    copyBtn.textContent = 'Copied';
+                    toast('Temporary password copied.');
+                }
+                window.clearTimeout(copyTimer);
+                copyTimer = window.setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2200);
+            });
+            // The password is one-time: wipe it from the page when the modal closes.
+            if (resetDlg && pwEl) resetDlg.addEventListener('close', () => { pwEl.textContent = ''; });
+
+            // One delegated handler for every row action
+            document.addEventListener('click', async ev => {
+                const btn = ev.target instanceof Element ? ev.target.closest('[data-act]') : null;
+                if (!btn) return;
+                const act = btn.getAttribute('data-act');
+
+                if (act === 'approve-sn' || act === 'reject-sn') {
+                    const reqCard = btn.closest('.roster-sn-req');
+                    if (!reqCard) return;
+                    const userId = reqCard.dataset.id || '';
+                    const name = reqCard.dataset.name || 'This member';
+                    const currentSn = reqCard.dataset.current || '';
+                    const requestedSn = reqCard.dataset.requested || '';
+                    const approving = act === 'approve-sn';
+                    ask({
+                        title: approving ? 'Approve student number change?' : 'Reject student number change?',
+                        text: approving
+                            ? name + ' will change from ' + currentSn + ' to ' + requestedSn + '. Their login will update immediately.'
+                            : 'Keep ' + name + '\'s current student number (' + currentSn + ') and dismiss the request for ' + requestedSn + '.',
+                        label: approving ? 'Approve change' : 'Reject request',
+                        danger: !approving,
+                        showPosition: false,
+                        run: async () => {
+                            try {
+                                const url = approving ? '/Admin/ApproveStudentNumberChange' : '/Admin/RejectStudentNumberChange';
+                                const data = await postAdmin(url, { userId });
+                                reqCard.remove();
+                                recountSnQueue();
+                                recount();
+                                if (approving) {
+                                    const updatedSn = data.studentNumber || requestedSn;
+                                    const memberRow = approvedRows().find(r => r.dataset.id === userId);
+                                    if (memberRow) {
+                                        memberRow.dataset.sn = updatedSn;
+                                        const snEl = memberRow.querySelector('.roster-sn');
+                                        if (snEl) snEl.textContent = updatedSn;
+                                        const first = memberRow.dataset.first || '';
+                                        const last = memberRow.dataset.last || '';
+                                        const given = memberRow.dataset.given || first;
+                                        const full = memberRow.dataset.name || (given + ' ' + last).trim();
+                                        memberRow.dataset.search = (full + ' ' + last + ', ' + given + ' ' + updatedSn).trim().toLowerCase();
+                                        apply();
+                                        flash(memberRow);
+                                    }
+                                    toast(name + '\'s student number was updated to ' + updatedSn + '.');
+                                } else {
+                                    toast('Student number change request for ' + name + ' was rejected.');
+                                }
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Student number update failed.');
+                            }
+                        }
+                    });
+                    return;
+                }
+
+                if (act === 'approve-pw' || act === 'reject-pw') {
+                    const reqCard = btn.closest('.roster-pw-req');
+                    if (!reqCard) return;
+                    const userId = reqCard.dataset.id || '';
+                    const name = reqCard.dataset.name || 'This member';
+                    const sn = reqCard.dataset.sn || '';
+                    const approving = act === 'approve-pw';
+                    ask({
+                        title: approving ? 'Approve password change?' : 'Reject password change?',
+                        text: approving
+                            ? name + (sn ? ' (' + sn + ')' : '') + ' will immediately switch to their requested new password and older sessions will be signed out.'
+                            : 'Keep ' + name + '\'s current password active and dismiss this password change request.',
+                        label: approving ? 'Approve password' : 'Reject request',
+                        danger: !approving,
+                        showPosition: false,
+                        run: async () => {
+                            try {
+                                const url = approving ? '/Admin/ApprovePasswordChange' : '/Admin/RejectPasswordChange';
+                                await postAdmin(url, { userId });
+                                reqCard.remove();
+                                recountPwQueue();
+                                recount();
+                                toast(approving
+                                    ? (name + '\'s new password is now active.')
+                                    : ('Password change request for ' + name + ' was rejected.'));
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Password change action failed.');
+                            }
+                        }
+                    });
+                    return;
+                }
+
+                const el = btn.closest('.roster-item');
+                if (!el) return;
+                const userId = el.dataset.id || '';
+                const name = el.dataset.name || 'This student';
+
+                if (act === 'approve') {
+                    btn.disabled = true;
+                    try {
+                        await postAdmin('/Admin/Approve', { userId });
+                        approve(el);
+                    } catch (err) {
+                        toast(err instanceof Error ? err.message : 'Approval failed.');
+                    } finally {
+                        btn.disabled = false;
+                    }
+                } else if (act === 'reject') {
+                    ask({
+                        title: 'Reject this registration?',
+                        text: name + ' will be removed from the pending queue and will need to register again.',
+                        label: 'Reject', danger: true,
+                        run: async () => {
+                            try {
+                                await postAdmin('/Admin/Reject', { userId });
+                                removeItem(el);
+                                toast(name + ' rejected.');
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Rejection failed.');
+                            }
+                        }
+                    });
+                } else if (act === 'role') {
+                    const making = el.dataset.role !== 'officer';
+                    ask({
+                        title: making ? 'Assign officer role?' : 'Remove officer role?',
+                        text: making
+                            ? name + ' will be able to post announcements and add schedule items.'
+                            : name + ' will go back to a regular student account and lose posting and section roster access.',
+                        label: making ? 'Assign officer' : 'Remove officer',
+                        danger: !making,
+                        showPosition: making,
+                        run: async () => {
+                            try {
+                                const selectedPosition = (making && posSelect) ? posSelect.value : '';
+                                const fields = making
+                                    ? { userId, makeOfficer: 'true', officerPosition: selectedPosition }
+                                    : { userId, makeOfficer: 'false' };
+                                const data = await postAdmin('/Admin/SetOfficerRole', fields);
+                                const savedPos = making ? (data.officerPosition || selectedPosition || 'Class Officer') : '';
+                                setOfficer(el, making, savedPos);
+                                sortDirectory();
+                                recount();
+                                apply();
+                                toast(making ? (name + ' is now assigned as ' + savedPos + '.') : (name + ' is now a Student.'));
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Role update failed.');
+                            }
+                        }
+                    });
+                } else if (act === 'reset') {
+                    btn.disabled = true;
+                    try {
+                        const data = await postAdmin('/Admin/ResetPassword', { userId });
+                        removePendingRequestsForUser(userId, false);
+                        recount();
+                        showReset(el, data.temporaryPassword || '');
+                    } catch (err) {
+                        toast(err instanceof Error ? err.message : 'Password reset failed.');
+                    } finally {
+                        btn.disabled = false;
+                    }
+                } else if (act === 'remove') {
+                    ask({
+                        title: 'Remove ' + name + '?',
+                        text: 'Their access to this section will be revoked immediately. Past announcements and academic records will be preserved.',
+                        label: 'Remove member',
+                        danger: true,
+                        showPosition: false,
+                        run: async () => {
+                            try {
+                                await postAdmin('/Admin/RemoveMember', { userId });
+                                removePendingRequestsForUser(userId, true);
+                                removeItem(el);
+                                toast(name + ' was removed from this section.');
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Could not remove member.');
+                            }
+                        }
+                    });
+                }
+            });
+
+            recountSnQueue();
+            recountPwQueue();
+            recount();
+            sortDirectory();
+            apply();
+            if (pageEl && pageEl.dataset.initialFilter === 'pending' && queueSec && !queueSec.hidden) {
+                queueSec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+            }
+        })();
+    </script>
+}

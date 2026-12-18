@@ -1,0 +1,1127 @@
+@model ANQS.COMP019.Web.Models.SubjectCatalogViewModel
+@using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
+@{
+    ViewData["Title"] = Model.IsAdmin ? "Courses" : "My Courses";
+    ViewData["Active"] = "Subjects";
+    var defaultSection = AppOptions.Value.SectionName;
+    var isArchivedTab = string.Equals(Model.ActiveTab, "archived", StringComparison.OrdinalIgnoreCase);
+    var defaultActiveFolderId = Model.ActiveFolders.FirstOrDefault()?.Id.ToString() ?? string.Empty;
+
+    // Individually archived courses living inside currently active folders (shown on Archived tab).
+    var archivedCoursesInActiveFolders = Model.ActiveFolders
+        .SelectMany(f => f.Courses.Where(c => c.IsArchived).Select(c => (Folder: f, Course: c)))
+        .ToList();
+}
+
+<link rel="stylesheet" href="~/css/koku-manage.css" asp-append-version="true" />
+
+@if (!Model.IsAdmin)
+{
+    @* ==================== STUDENT / OFFICER READ-ONLY "MY COURSES" VIEW ==================== *@
+    <div class="page km-page">
+        <section class="km-head km-head--slim" aria-labelledby="myCoursesHeading">
+            <div>
+                <span class="km-eyebrow">Enrolled Subjects</span>
+                <h1 id="myCoursesHeading">My Enrolled Courses</h1>
+                <p>Active courses you are enrolled in across your current academic terms. Ask your Class President for a section folder link to join a new term.</p>
+            </div>
+            <div class="km-head-actions">
+                <span class="km-badge km-badge--header">@Model.StudentEnrollmentStatus &middot; @Model.TotalStudentEnrolledCourses Enrolled</span>
+            </div>
+        </section>
+
+        @if (TempData["SubjectSuccess"] is string okMsg)
+        {
+            <div class="km-alert km-alert--ok" role="status">
+                <span class="km-alert-text">@okMsg</span>
+                <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss notification">&times;</button>
+            </div>
+        }
+        @if (TempData["SubjectError"] is string errMsg)
+        {
+            <div class="km-alert km-alert--error" role="alert">
+                <span class="km-alert-text">@errMsg</span>
+                <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss alert">&times;</button>
+            </div>
+        }
+
+        @if (Model.TotalStudentEnrolledCourses == 0)
+        {
+            <section class="km-card">
+                <div class="km-empty">
+                    <h3>No enrolled courses yet</h3>
+                    <p>No enrolled courses yet &mdash; ask your Class President for your section's folder link.</p>
+                </div>
+            </section>
+        }
+        else
+        {
+            <div class="km-folder-stack">
+                @foreach (var group in Model.StudentEnrolledFolders)
+                {
+                    <section class="km-card km-folder-card" aria-label="@group.DisplayLabel">
+                        <div class="km-card-head km-folder-head">
+                            <div class="km-folder-title-wrap">
+                                <span class="km-folder-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4.2l2 2H18.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11z" /></svg>
+                                </span>
+                                <div>
+                                    <h2>@group.DisplayLabel</h2>
+                                    <p class="km-sub">@group.Courses.Count active course@(group.Courses.Count == 1 ? "" : "s") enrolled</p>
+                                </div>
+                            </div>
+                            <span class="km-badge km-badge--teal">Enrolled</span>
+                        </div>
+
+                        <div class="km-course-list">
+                            @foreach (var course in group.Courses)
+                            {
+                                <article class="km-course-row">
+                                    <div class="km-course-info">
+                                        <div class="km-course-header">
+                                            <span class="km-code-tag">@course.CourseCode</span>
+                                            <span class="km-course-name">@course.CourseTitle</span>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(course.InstructorName))
+                                        {
+                                            <div class="km-course-instructor">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                <span>@course.InstructorName</span>
+                                            </div>
+                                        }
+                                    </div>
+                                    <span class="km-badge km-badge--teal">Enrolled</span>
+                                </article>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        }
+    </div>
+}
+else
+{
+    @* ==================== ADMIN FOLDER & COURSE MANAGEMENT VIEW ==================== *@
+    <div class="page km-page" data-default-folder-id="@defaultActiveFolderId">
+        <section class="km-head km-head--slim" aria-labelledby="catalogHeading">
+            <div>
+                <span class="km-eyebrow">Admin Management</span>
+                <h1 id="catalogHeading">Courses &amp; Term Folders</h1>
+                <p>Organize courses by section, academic year, and semester. Share a folder's unique link so approved students can enroll cleanly, or archive past terms without losing history.</p>
+            </div>
+            <div class="km-head-actions">
+                <button type="button" class="km-btn km-btn--header" id="openNewFolderBtn">
+                    + New Folder
+                </button>
+                <button type="button" class="km-btn km-btn--header" id="openNewCourseBtn">
+                    + Add Course
+                </button>
+            </div>
+        </section>
+
+        @if (TempData["SubjectSuccess"] is string okMessage)
+        {
+            <div class="km-alert km-alert--ok" role="status">
+                <span class="km-alert-text">@okMessage</span>
+                <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss notification">&times;</button>
+            </div>
+        }
+        @if (TempData["SubjectError"] is string errMessage)
+        {
+            <div class="km-alert km-alert--error" role="alert">
+                <span class="km-alert-text">@errMessage</span>
+                <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss alert">&times;</button>
+            </div>
+        }
+
+        @* ---------- Tabs (Active / Archived) + Term Filter + Search ---------- *@
+        <section class="km-toolbar" aria-label="Course catalog filters">
+            <div class="km-tabs" role="tablist" aria-label="Catalog visibility">
+                <a class="km-tab @(!isArchivedTab ? "is-active" : "")"
+                   asp-action="Index"
+                   asp-route-tab="active"
+                   asp-route-term="@Model.TermFilter"
+                   role="tab"
+                   aria-selected="@(!isArchivedTab ? "true" : "false")">
+                    Active
+                    <span class="km-tab-count">@Model.ActiveFolderCount folder@(Model.ActiveFolderCount == 1 ? "" : "s") &middot; @Model.ActiveCourseCount course@(Model.ActiveCourseCount == 1 ? "" : "s")</span>
+                </a>
+                <a class="km-tab @(isArchivedTab ? "is-active" : "")"
+                   asp-action="Index"
+                   asp-route-tab="archived"
+                   asp-route-term="@Model.TermFilter"
+                   role="tab"
+                   aria-selected="@(isArchivedTab ? "true" : "false")">
+                    Archived
+                    <span class="km-tab-count">@Model.ArchivedFolderCount folder@(Model.ArchivedFolderCount == 1 ? "" : "s") &middot; @Model.ArchivedCourseCount course@(Model.ArchivedCourseCount == 1 ? "" : "s")</span>
+                </a>
+            </div>
+
+            <div class="km-toolbar-controls">
+                @if (Model.TermFilterOptions.Count > 0)
+                {
+                    <form method="get" asp-action="Index" class="km-term-form">
+                        <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                        <select name="term" class="km-select" aria-label="Filter by section and term" onchange="this.form.submit()">
+                            <option value="">All Folders</option>
+                            @foreach (var opt in Model.TermFilterOptions)
+                            {
+                                <option value="@opt" selected="@(string.Equals(opt, Model.TermFilter, StringComparison.OrdinalIgnoreCase))">@opt</option>
+                            }
+                        </select>
+                    </form>
+                }
+
+                <div class="km-search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="6.5" />
+                        <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input type="search" id="courseSearch" placeholder="Search courses..." aria-label="Search courses" autocomplete="off" />
+                </div>
+            </div>
+        </section>
+
+        @if (!isArchivedTab)
+        {
+            @* ---------- ACTIVE TAB ---------- *@
+            @if (Model.ActiveFolders.Count == 0 && Model.UnassignedActiveCourses.Count == 0)
+            {
+                <section class="km-card">
+                    <div class="km-empty">
+                        <h3>No active course folders yet</h3>
+                        <p>Create your first term folder (e.g., @defaultSection &middot; AY 2026-2027 &middot; 1st Semester) to group courses and generate a unique student enrollment link.</p>
+                        <div class="km-actions km-actions--center">
+                            <button type="button" class="km-btn km-btn--primary" data-open-new-folder="true">+ Create First Folder</button>
+                        </div>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <div class="km-folder-stack" id="folderStack">
+                    @foreach (var folder in Model.ActiveFolders)
+                    {
+                        var activeCourses = folder.Courses.Where(c => !c.IsArchived).ToList();
+                        var shareUrl = Url.RouteUrl("JoinFolderShort", new { slug = folder.ShareSlug, token = folder.ShareToken }, Context.Request.Scheme) ?? string.Empty;
+                        var bodyId = $"folderBody-{folder.Id}";
+
+                        <section class="km-card km-folder" data-folder-card="true" data-expanded="true" aria-label="@folder.DisplayLabel">
+                            @* Row 1: Folder Header + Action Buttons + Collapse Chevron *@
+                            <div class="km-folder-head-row" data-folder-header-toggle="@bodyId">
+                                <div class="km-folder-title-wrap">
+                                    <span class="km-folder-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4.2l2 2H18.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11z" /></svg>
+                                    </span>
+                                    <div class="km-folder-heading-row">
+                                        <h2>@folder.DisplayLabel</h2>
+                                        <span class="km-badge km-badge--teal">Active</span>
+                                        <span class="km-badge km-badge--soft">@activeCourses.Count course@(activeCourses.Count == 1 ? "" : "s")</span>
+                                        <span class="km-badge @(folder.IsShareLinkEnabled ? "km-badge--link-on" : "km-badge--link-off")">
+                                            @(folder.IsShareLinkEnabled ? "Link On" : "Link Off")
+                                        </span>
+                                        @if (folder.ArchivedCourseCount > 0)
+                                        {
+                                            <span class="km-badge km-badge--amber">@folder.ArchivedCourseCount archived</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="km-folder-head-right">
+                                    <div class="km-folder-actions">
+                                        <button type="button"
+                                                class="km-btn km-btn--primary km-btn--sm"
+                                                data-add-course-folder="@folder.Id">
+                                            + Add Course
+                                        </button>
+                                        <button type="button"
+                                                class="km-btn km-btn--outline km-btn--sm"
+                                                data-edit-folder-id="@folder.Id"
+                                                data-edit-folder-section="@folder.SectionName"
+                                                data-edit-folder-ay="@folder.AcademicYear"
+                                                data-edit-folder-sem="@folder.Semester">
+                                            Edit Folder
+                                        </button>
+                                        <button type="button"
+                                                class="km-btn km-btn--outline km-btn--sm"
+                                                data-confirm-action="@Url.Action("ArchiveFolder", "Subjects")"
+                                                data-confirm-field="folderId"
+                                                data-confirm-value="@folder.Id"
+                                                data-confirm-title="Archive this folder?"
+                                                data-confirm-copy="Archiving &quot;@folder.DisplayLabel&quot; hides its courses from active pickers and disables its enrollment link while preserving all past announcements and tasks."
+                                                data-confirm-label="Archive Folder">
+                                            Archive Folder
+                                        </button>
+                                        @if (folder.CanDelete)
+                                        {
+                                            <button type="button"
+                                                    class="km-btn km-btn--danger km-btn--sm"
+                                                    data-confirm-action="@Url.Action("DeleteFolder", "Subjects")"
+                                                    data-confirm-field="folderId"
+                                                    data-confirm-value="@folder.Id"
+                                                    data-confirm-title="Delete empty folder?"
+                                                    data-confirm-copy="Permanently delete &quot;@folder.DisplayLabel&quot;? This folder has no courses."
+                                                    data-confirm-label="Delete Folder"
+                                                    data-confirm-danger="true">
+                                                Delete
+                                            </button>
+                                        }
+                                    </div>
+
+                                    <button type="button"
+                                            class="km-folder-toggle"
+                                            data-folder-toggle="@bodyId"
+                                            aria-expanded="true"
+                                            aria-controls="@bodyId"
+                                            aria-label="Toggle @folder.DisplayLabel">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="km-folder-body" id="@bodyId">
+                                @* Row 2: Full-width Soft-Mint Folder Enrollment Link Strip *@
+                                <div class="km-link-strip">
+                                    <div class="km-link-head">
+                                        <span class="km-share-label">Folder Enrollment Link</span>
+                                        <p class="km-link-helper">
+                                            @if (activeCourses.Count > 0)
+                                            {
+                                                <text>Covers all @activeCourses.Count active @(activeCourses.Count == 1 ? "course" : "courses") in this folder &mdash; Regular students enroll in all at once.</text>
+                                            }
+                                            else
+                                            {
+                                                <text>Add courses below &mdash; this single link will automatically cover all active courses in this folder.</text>
+                                            }
+                                        </p>
+                                    </div>
+                                    <div class="km-link-main">
+                                        <code class="km-share-url" title="@shareUrl">@shareUrl</code>
+                                        <div class="km-link-btns">
+                                            <button type="button" class="km-btn km-btn--copy km-btn--sm" data-copy-link="@shareUrl">Copy Link</button>
+                                            <form asp-action="ToggleShareLink" method="post" class="km-inline-form">
+                                                <input type="hidden" name="folderId" value="@folder.Id" />
+                                                <input type="hidden" name="enabled" value="@(folder.IsShareLinkEnabled ? "false" : "true")" />
+                                                <button type="submit" class="km-btn km-btn--outline km-btn--sm">
+                                                    @(folder.IsShareLinkEnabled ? "Disable" : "Enable")
+                                                </button>
+                                            </form>
+                                            <button type="button"
+                                                    class="km-btn km-btn--outline km-btn--sm"
+                                                    data-confirm-action="@Url.Action("RegenerateShareLink", "Subjects")"
+                                                    data-confirm-field="folderId"
+                                                    data-confirm-value="@folder.Id"
+                                                    data-confirm-title="Regenerate enrollment link?"
+                                                    data-confirm-copy="Generating a new link for &quot;@folder.DisplayLabel&quot; immediately invalidates the previous URL. Existing enrollments stay unchanged."
+                                                    data-confirm-label="Regenerate Link">
+                                                Regenerate
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="km-section-subhead">Courses in this folder (@activeCourses.Count)</div>
+
+                                @if (activeCourses.Count == 0)
+                                {
+                                    <div class="km-empty km-empty--compact">
+                                        <p>No active courses in this folder yet. Click <strong>+ Add Course</strong> above to add one.</p>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="km-course-list">
+                                        @foreach (var item in activeCourses)
+                                        {
+                                            <article class="km-course-row"
+                                                     data-course-row="true"
+                                                     data-search="@($"{item.CourseCode} {item.CourseTitle} {item.InstructorName} {folder.DisplayLabel}".ToLowerInvariant())">
+                                                <div class="km-course-info">
+                                                    <div class="km-course-header">
+                                                        <span class="km-code-tag">@item.CourseCode</span>
+                                                        <span class="km-course-name">@item.CourseTitle</span>
+                                                    </div>
+                                                    @if (!string.IsNullOrWhiteSpace(item.InstructorName))
+                                                    {
+                                                        <div class="km-course-instructor">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                            <span>@item.InstructorName</span>
+                                                        </div>
+                                                    }
+                                                    <div class="km-usage">
+                                                        <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                                        <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcement@(item.AnnouncementCount == 1 ? "" : "s")</span>
+                                                        <span class="km-badge km-badge--soft">@item.CalendarCount Calendar Item@(item.CalendarCount == 1 ? "" : "s")</span>
+                                                    </div>
+                                                </div>
+
+                                                <div class="km-actions km-actions--nowrap">
+                                                    <button type="button"
+                                                            class="km-btn km-btn--outline km-btn--sm"
+                                                            data-edit-code="@item.CourseCode"
+                                                            data-edit-title="@item.CourseTitle"
+                                                            data-edit-instructor="@(item.InstructorName ?? "")"
+                                                            data-edit-folder="@(item.CourseFolderId?.ToString() ?? "")">
+                                                        Edit
+                                                    </button>
+                                                    <button type="button"
+                                                            class="km-btn km-btn--outline km-btn--sm"
+                                                            data-confirm-action="@Url.Action("Archive", "Subjects")"
+                                                            data-confirm-field="courseCode"
+                                                            data-confirm-value="@item.CourseCode"
+                                                            data-confirm-title="Archive @item.CourseCode?"
+                                                            data-confirm-copy="Archiving &quot;@item.CourseCode — @item.CourseTitle&quot; hides it from new enrollments and pickers while keeping past announcements and tasks intact."
+                                                            data-confirm-label="Archive Course">
+                                                        Archive
+                                                    </button>
+                                                    @if (item.CanDelete)
+                                                    {
+                                                        <button type="button"
+                                                                class="km-btn km-btn--danger km-btn--sm"
+                                                                data-confirm-action="@Url.Action("Delete", "Subjects")"
+                                                                data-confirm-field="courseCode"
+                                                                data-confirm-value="@item.CourseCode"
+                                                                data-confirm-title="Delete @item.CourseCode?"
+                                                                data-confirm-copy="Permanently delete &quot;@item.CourseCode — @item.CourseTitle&quot;? This cannot be undone."
+                                                                data-confirm-label="Delete Course"
+                                                                data-confirm-danger="true">
+                                                            Delete
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button"
+                                                                class="km-btn km-btn--in-use km-btn--sm"
+                                                                disabled
+                                                                title="Cannot delete while linked to enrollments, announcements, or calendar items. Use Archive instead."
+                                                                aria-label="In use — cannot delete while linked to enrollments, announcements, or calendar items. Use Archive instead.">
+                                                            In Use
+                                                        </button>
+                                                    }
+                                                </div>
+                                            </article>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    }
+
+                    @* ---------- Unassigned / Legacy Active Courses (if any exist with CourseFolderId == null) ---------- *@
+                    @if (Model.UnassignedActiveCourses.Count > 0)
+                    {
+                        <section class="km-card km-folder-card" aria-labelledby="legacyHeading">
+                            <div class="km-card-head">
+                                <div>
+                                    <h2 id="legacyHeading">Unassigned / Legacy Courses (@Model.UnassignedActiveCourses.Count)</h2>
+                                    <p class="km-sub">Existing courses not yet placed inside a folder. Click <strong>Edit / Move</strong> on any course to assign it to a term folder.</p>
+                                </div>
+                                <span class="km-badge km-badge--amber">Unassigned</span>
+                            </div>
+
+                            <div class="km-course-list">
+                                @foreach (var item in Model.UnassignedActiveCourses)
+                                {
+                                    <article class="km-course-row"
+                                             data-course-row="true"
+                                             data-search="@($"{item.CourseCode} {item.CourseTitle} {item.InstructorName} unassigned legacy".ToLowerInvariant())">
+                                        <div class="km-course-info">
+                                            <div class="km-course-header">
+                                                <span class="km-code-tag">@item.CourseCode</span>
+                                                <span class="km-course-name">@item.CourseTitle</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(item.InstructorName))
+                                            {
+                                                <div class="km-course-instructor">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                    <span>@item.InstructorName</span>
+                                                </div>
+                                            }
+                                            <div class="km-usage">
+                                                <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                                <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcement@(item.AnnouncementCount == 1 ? "" : "s")</span>
+                                                <span class="km-badge km-badge--soft">@item.CalendarCount Calendar Item@(item.CalendarCount == 1 ? "" : "s")</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="km-actions km-actions--nowrap">
+                                            <button type="button"
+                                                    class="km-btn km-btn--outline km-btn--sm"
+                                                    data-edit-code="@item.CourseCode"
+                                                    data-edit-title="@item.CourseTitle"
+                                                    data-edit-instructor="@(item.InstructorName ?? "")"
+                                                    data-edit-folder="">
+                                                Edit / Move
+                                            </button>
+                                            <button type="button"
+                                                    class="km-btn km-btn--outline km-btn--sm"
+                                                    data-confirm-action="@Url.Action("Archive", "Subjects")"
+                                                    data-confirm-field="courseCode"
+                                                    data-confirm-value="@item.CourseCode"
+                                                    data-confirm-title="Archive @item.CourseCode?"
+                                                    data-confirm-copy="Archiving &quot;@item.CourseCode — @item.CourseTitle&quot; hides it from active feeds while preserving historical records."
+                                                    data-confirm-label="Archive Course">
+                                                Archive
+                                            </button>
+                                            @if (item.CanDelete)
+                                            {
+                                                <button type="button"
+                                                        class="km-btn km-btn--danger km-btn--sm"
+                                                        data-confirm-action="@Url.Action("Delete", "Subjects")"
+                                                        data-confirm-field="courseCode"
+                                                        data-confirm-value="@item.CourseCode"
+                                                        data-confirm-title="Delete @item.CourseCode?"
+                                                        data-confirm-copy="Permanently delete &quot;@item.CourseCode — @item.CourseTitle&quot;? This cannot be undone."
+                                                        data-confirm-label="Delete Course"
+                                                        data-confirm-danger="true">
+                                                    Delete
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button"
+                                                        class="km-btn km-btn--in-use km-btn--sm"
+                                                        disabled
+                                                        title="Cannot delete while linked to enrollments, announcements, or calendar items. Use Archive instead."
+                                                        aria-label="In use — cannot delete while linked to enrollments, announcements, or calendar items. Use Archive instead.">
+                                                    In Use
+                                                </button>
+                                            }
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            @* ---------- ARCHIVED TAB ---------- *@
+            @if (Model.ArchivedFolders.Count == 0 && archivedCoursesInActiveFolders.Count == 0 && Model.UnassignedArchivedCourses.Count == 0)
+            {
+                <section class="km-card">
+                    <div class="km-empty">
+                        <h3>No archived folders or courses</h3>
+                        <p>Archived past terms and hidden courses will appear here and can be restored at any time.</p>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <div class="km-folder-stack" id="folderStack">
+                    @foreach (var folder in Model.ArchivedFolders)
+                    {
+                        var bodyId = $"archivedFolderBody-{folder.Id}";
+                        <section class="km-card km-folder km-folder--archived" data-folder-card="true" data-expanded="true" aria-label="@folder.DisplayLabel">
+                            <div class="km-folder-head-row" data-folder-header-toggle="@bodyId">
+                                <div class="km-folder-title-wrap">
+                                    <span class="km-folder-icon km-folder-icon--muted" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4.2l2 2H18.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11z" /></svg>
+                                    </span>
+                                    <div class="km-folder-heading-row">
+                                        <h2>@folder.DisplayLabel</h2>
+                                        <span class="km-badge km-badge--soft">Archived@(folder.ArchivedAtDisplay is not null ? $" · {folder.ArchivedAtDisplay}" : "")</span>
+                                        <span class="km-badge km-badge--soft">@folder.TotalCourseCount course@(folder.TotalCourseCount == 1 ? "" : "s")</span>
+                                    </div>
+                                </div>
+
+                                <div class="km-folder-head-right">
+                                    <div class="km-folder-actions">
+                                        <button type="button"
+                                                class="km-btn km-btn--primary km-btn--sm"
+                                                data-confirm-action="@Url.Action("RestoreFolder", "Subjects")"
+                                                data-confirm-field="folderId"
+                                                data-confirm-value="@folder.Id"
+                                                data-confirm-title="Restore folder?"
+                                                data-confirm-copy="Restore &quot;@folder.DisplayLabel&quot; back to Active folders?"
+                                                data-confirm-label="Restore Folder">
+                                            Restore Folder
+                                        </button>
+                                        @if (folder.CanDelete)
+                                        {
+                                            <button type="button"
+                                                    class="km-btn km-btn--danger km-btn--sm"
+                                                    data-confirm-action="@Url.Action("DeleteFolder", "Subjects")"
+                                                    data-confirm-field="folderId"
+                                                    data-confirm-value="@folder.Id"
+                                                    data-confirm-title="Delete empty folder?"
+                                                    data-confirm-copy="Permanently delete &quot;@folder.DisplayLabel&quot;? This folder has no courses."
+                                                    data-confirm-label="Delete Folder"
+                                                    data-confirm-danger="true">
+                                                Delete
+                                            </button>
+                                        }
+                                    </div>
+                                    <button type="button"
+                                            class="km-folder-toggle"
+                                            data-folder-toggle="@bodyId"
+                                            aria-expanded="true"
+                                            aria-controls="@bodyId"
+                                            aria-label="Toggle @folder.DisplayLabel">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="km-folder-body" id="@bodyId">
+                                <p class="km-sub km-archived-note">This folder is archived. Its share link is disabled and its courses are hidden from active pickers.</p>
+
+                                @if (folder.Courses.Count > 0)
+                                {
+                                    <div class="km-section-subhead">Archived courses (@folder.Courses.Count)</div>
+                                    <div class="km-course-list">
+                                        @foreach (var item in folder.Courses)
+                                        {
+                                            <article class="km-course-row km-course-row--archived"
+                                                     data-course-row="true"
+                                                     data-search="@($"{item.CourseCode} {item.CourseTitle} {item.InstructorName} {folder.DisplayLabel}".ToLowerInvariant())">
+                                                <div class="km-course-info">
+                                                    <div class="km-course-header">
+                                                        <span class="km-code-tag km-code-tag--muted">@item.CourseCode</span>
+                                                        <span class="km-course-name">@item.CourseTitle</span>
+                                                    </div>
+                                                    @if (!string.IsNullOrWhiteSpace(item.InstructorName))
+                                                    {
+                                                        <div class="km-course-instructor">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                            <span>@item.InstructorName</span>
+                                                        </div>
+                                                    }
+                                                    <div class="km-usage">
+                                                        <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                                        <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcement@(item.AnnouncementCount == 1 ? "" : "s")</span>
+                                                        <span class="km-badge km-badge--soft">@item.CalendarCount Calendar Item@(item.CalendarCount == 1 ? "" : "s")</span>
+                                                    </div>
+                                                </div>
+                                                <div class="km-actions km-actions--nowrap">
+                                                    @if (item.CanDelete)
+                                                    {
+                                                        <button type="button"
+                                                                class="km-btn km-btn--danger km-btn--sm"
+                                                                data-confirm-action="@Url.Action("Delete", "Subjects")"
+                                                                data-confirm-field="courseCode"
+                                                                data-confirm-value="@item.CourseCode"
+                                                                data-confirm-title="Delete @item.CourseCode?"
+                                                                data-confirm-copy="Permanently delete &quot;@item.CourseCode — @item.CourseTitle&quot;? This cannot be undone."
+                                                                data-confirm-label="Delete Course"
+                                                                data-confirm-danger="true">
+                                                            Delete
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="km-badge km-badge--soft">Preserved in history</span>
+                                                    }
+                                                </div>
+                                            </article>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    }
+
+                    @if (archivedCoursesInActiveFolders.Count > 0 || Model.UnassignedArchivedCourses.Count > 0)
+                    {
+                        <section class="km-card km-folder-card" aria-labelledby="archivedCoursesHeading">
+                            <div class="km-card-head">
+                                <div>
+                                    <h2 id="archivedCoursesHeading">Archived Courses</h2>
+                                    <p class="km-sub">Individually archived courses hidden from active pickers. Restore any course to bring it back.</p>
+                                </div>
+                            </div>
+                            <div class="km-course-list">
+                                @foreach (var entry in archivedCoursesInActiveFolders)
+                                {
+                                    var item = entry.Course;
+                                    <article class="km-course-row km-course-row--archived"
+                                             data-course-row="true"
+                                             data-search="@($"{item.CourseCode} {item.CourseTitle} {item.InstructorName} {entry.Folder.DisplayLabel}".ToLowerInvariant())">
+                                        <div class="km-course-info">
+                                            <div class="km-course-header">
+                                                <span class="km-code-tag km-code-tag--muted">@item.CourseCode</span>
+                                                <span class="km-course-name">@item.CourseTitle</span>
+                                                <span class="km-badge km-badge--soft">@entry.Folder.DisplayLabel</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(item.InstructorName))
+                                            {
+                                                <div class="km-course-instructor">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                    <span>@item.InstructorName</span>
+                                                </div>
+                                            }
+                                            <div class="km-usage">
+                                                <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                                <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcement@(item.AnnouncementCount == 1 ? "" : "s")</span>
+                                                <span class="km-badge km-badge--soft">@item.CalendarCount Calendar Item@(item.CalendarCount == 1 ? "" : "s")</span>
+                                            </div>
+                                        </div>
+                                        <div class="km-actions km-actions--nowrap">
+                                            <button type="button"
+                                                    class="km-btn km-btn--primary km-btn--sm"
+                                                    data-confirm-action="@Url.Action("Restore", "Subjects")"
+                                                    data-confirm-field="courseCode"
+                                                    data-confirm-value="@item.CourseCode"
+                                                    data-confirm-title="Restore @item.CourseCode?"
+                                                    data-confirm-copy="Restore &quot;@item.CourseCode — @item.CourseTitle&quot; back to active courses?"
+                                                    data-confirm-label="Restore Course">
+                                                Restore
+                                            </button>
+                                            @if (item.CanDelete)
+                                            {
+                                                <button type="button"
+                                                        class="km-btn km-btn--danger km-btn--sm"
+                                                        data-confirm-action="@Url.Action("Delete", "Subjects")"
+                                                        data-confirm-field="courseCode"
+                                                        data-confirm-value="@item.CourseCode"
+                                                        data-confirm-title="Delete @item.CourseCode?"
+                                                        data-confirm-copy="Permanently delete &quot;@item.CourseCode — @item.CourseTitle&quot;? This cannot be undone."
+                                                        data-confirm-label="Delete Course"
+                                                        data-confirm-danger="true">
+                                                    Delete
+                                                </button>
+                                            }
+                                        </div>
+                                    </article>
+                                }
+                                @foreach (var item in Model.UnassignedArchivedCourses)
+                                {
+                                    <article class="km-course-row km-course-row--archived"
+                                             data-course-row="true"
+                                             data-search="@($"{item.CourseCode} {item.CourseTitle} {item.InstructorName} unassigned".ToLowerInvariant())">
+                                        <div class="km-course-info">
+                                            <div class="km-course-header">
+                                                <span class="km-code-tag km-code-tag--muted">@item.CourseCode</span>
+                                                <span class="km-course-name">@item.CourseTitle</span>
+                                                <span class="km-badge km-badge--amber">Unassigned</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(item.InstructorName))
+                                            {
+                                                <div class="km-course-instructor">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                    <span>@item.InstructorName</span>
+                                                </div>
+                                            }
+                                            <div class="km-usage">
+                                                <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                                <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcement@(item.AnnouncementCount == 1 ? "" : "s")</span>
+                                                <span class="km-badge km-badge--soft">@item.CalendarCount Calendar Item@(item.CalendarCount == 1 ? "" : "s")</span>
+                                            </div>
+                                        </div>
+                                        <div class="km-actions km-actions--nowrap">
+                                            <button type="button"
+                                                    class="km-btn km-btn--primary km-btn--sm"
+                                                    data-confirm-action="@Url.Action("Restore", "Subjects")"
+                                                    data-confirm-field="courseCode"
+                                                    data-confirm-value="@item.CourseCode"
+                                                    data-confirm-title="Restore @item.CourseCode?"
+                                                    data-confirm-copy="Restore &quot;@item.CourseCode — @item.CourseTitle&quot; back to active courses?"
+                                                    data-confirm-label="Restore Course">
+                                                Restore
+                                            </button>
+                                            @if (item.CanDelete)
+                                            {
+                                                <button type="button"
+                                                        class="km-btn km-btn--danger km-btn--sm"
+                                                        data-confirm-action="@Url.Action("Delete", "Subjects")"
+                                                        data-confirm-field="courseCode"
+                                                        data-confirm-value="@item.CourseCode"
+                                                        data-confirm-title="Delete @item.CourseCode?"
+                                                        data-confirm-copy="Permanently delete &quot;@item.CourseCode — @item.CourseTitle&quot;? This cannot be undone."
+                                                        data-confirm-label="Delete Course"
+                                                        data-confirm-danger="true">
+                                                    Delete
+                                                </button>
+                                            }
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    <div class="km-toast" id="kmToast" role="status" aria-live="polite">
+        <span id="kmToastText"></span>
+    </div>
+
+    @* ---------- Create Folder Modal ---------- *@
+    <dialog class="km-dialog" id="createFolderModal" aria-labelledby="createFolderTitle">
+        <div class="km-dialog-body">
+            <div class="km-dialog-head">
+                <h2 id="createFolderTitle">Create Course Folder</h2>
+                <button type="button" class="km-modal-close" data-close-modal="createFolderModal" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <form asp-action="CreateFolder" method="post" class="km-form">
+                <div class="km-field">
+                    <label class="km-label" for="newFolderSection">Section</label>
+                    <input class="km-input" id="newFolderSection" name="NewFolder.SectionName" value="@defaultSection" maxlength="40" placeholder="e.g. BSCS 2-5" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="newFolderAy">Academic Year</label>
+                    <input class="km-input" id="newFolderAy" name="NewFolder.AcademicYear" value="2026-2027" maxlength="20" placeholder="e.g. 2026-2027" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="newFolderSem">Semester</label>
+                    <select class="km-input" id="newFolderSem" name="NewFolder.Semester" required>
+                        @foreach (var sem in CourseSemesterOptions.All)
+                        {
+                            <option value="@sem">@sem</option>
+                        }
+                    </select>
+                </div>
+                <div class="km-actions km-actions--end">
+                    <button type="button" class="km-btn km-btn--outline" data-close-modal="createFolderModal">Cancel</button>
+                    <button type="submit" class="km-btn km-btn--primary">Create Folder</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    @* ---------- Edit Folder Modal ---------- *@
+    <dialog class="km-dialog" id="editFolderModal" aria-labelledby="editFolderTitle">
+        <div class="km-dialog-body">
+            <div class="km-dialog-head">
+                <h2 id="editFolderTitle">Edit Course Folder</h2>
+                <button type="button" class="km-modal-close" data-close-modal="editFolderModal" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <form asp-action="EditFolder" method="post" class="km-form">
+                <input type="hidden" id="editFolderId" name="Id" />
+                <div class="km-field">
+                    <label class="km-label" for="editFolderSection">Section</label>
+                    <input class="km-input" id="editFolderSection" name="SectionName" maxlength="40" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="editFolderAy">Academic Year</label>
+                    <input class="km-input" id="editFolderAy" name="AcademicYear" maxlength="20" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="editFolderSem">Semester</label>
+                    <select class="km-input" id="editFolderSem" name="Semester" required>
+                        @foreach (var sem in CourseSemesterOptions.All)
+                        {
+                            <option value="@sem">@sem</option>
+                        }
+                    </select>
+                </div>
+                <div class="km-actions km-actions--end">
+                    <button type="button" class="km-btn km-btn--outline" data-close-modal="editFolderModal">Cancel</button>
+                    <button type="submit" class="km-btn km-btn--primary">Save Folder</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    @* ---------- Create Course Modal ---------- *@
+    <dialog class="km-dialog" id="createCourseModal" aria-labelledby="createCourseTitle">
+        <div class="km-dialog-body">
+            <div class="km-dialog-head">
+                <h2 id="createCourseTitle">Add Course</h2>
+                <button type="button" class="km-modal-close" data-close-modal="createCourseModal" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <form asp-action="Create" method="post" class="km-form">
+                <div class="km-field">
+                    <label class="km-label" for="newCourseFolder">Term Folder</label>
+                    <select class="km-input" id="newCourseFolder" name="NewSubject.CourseFolderId">
+                        <option value="">Unassigned (No Folder)</option>
+                        @foreach (var folder in Model.ActiveFolders)
+                        {
+                            <option value="@folder.Id">@folder.DisplayLabel</option>
+                        }
+                    </select>
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="newCourseCode">Course Code</label>
+                    <input class="km-input" id="newCourseCode" name="NewSubject.CourseCode" placeholder="e.g. COMP 019" maxlength="20" autocapitalize="characters" spellcheck="false" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="newCourseTitle">Course Title</label>
+                    <input class="km-input" id="newCourseTitle" name="NewSubject.CourseTitle" placeholder="e.g. Application Development" maxlength="150" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="newCourseInstructor">Instructor / Professor (Optional)</label>
+                    <input class="km-input" id="newCourseInstructor" name="NewSubject.InstructorName" placeholder="e.g. Prof. Maria Santos" maxlength="120" />
+                </div>
+                <label class="km-check-row">
+                    <input type="checkbox" name="NewSubject.AutoEnrollRegularStudents" value="true" checked />
+                    <span class="km-check-text">
+                        <strong>Auto-enroll active Regular accounts</strong>
+                        <span>Enrolls all @Model.RegularStudentCount active Regular member account(s) across the database (including Officers and Class President).</span>
+                    </span>
+                </label>
+                <div class="km-actions km-actions--end">
+                    <button type="button" class="km-btn km-btn--outline" data-close-modal="createCourseModal">Cancel</button>
+                    <button type="submit" class="km-btn km-btn--primary">Add Course</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    @* ---------- Edit / Move Course Modal ---------- *@
+    <dialog class="km-dialog" id="editCourseModal" aria-labelledby="editModalTitle">
+        <div class="km-dialog-body">
+            <div class="km-dialog-head">
+                <h2 id="editModalTitle">Edit Course</h2>
+                <button type="button" class="km-modal-close" data-close-modal="editCourseModal" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+
+            <form asp-action="Edit" method="post" class="km-form">
+                <div class="km-field">
+                    <label class="km-label" for="editCourseCode">Course Code</label>
+                    <input class="km-input" id="editCourseCode" name="CourseCode" readonly />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="editCourseTitle">Course Title</label>
+                    <input class="km-input" id="editCourseTitle" name="CourseTitle" placeholder="e.g. Application Development" maxlength="150" required />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="editCourseInstructor">Instructor / Professor (Optional)</label>
+                    <input class="km-input" id="editCourseInstructor" name="InstructorName" placeholder="e.g. Prof. Maria Santos" maxlength="120" />
+                </div>
+                <div class="km-field">
+                    <label class="km-label" for="editCourseFolder">Term Folder</label>
+                    <select class="km-input" id="editCourseFolder" name="CourseFolderId">
+                        <option value="">Unassigned (No Folder)</option>
+                        @foreach (var folder in Model.ActiveFolders)
+                        {
+                            <option value="@folder.Id">@folder.DisplayLabel</option>
+                        }
+                    </select>
+                </div>
+                <div class="km-actions km-actions--end">
+                    <button type="button" class="km-btn km-btn--outline" data-close-modal="editCourseModal">Cancel</button>
+                    <button type="submit" class="km-btn km-btn--primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    @* ---------- Shared KOKU Confirm Modal (Archive / Restore / Regenerate / Delete) ---------- *@
+    <dialog class="km-dialog" id="confirmActionModal" aria-labelledby="confirmActionTitle">
+        <div class="km-dialog-body">
+            <div class="km-dialog-head">
+                <h2 id="confirmActionTitle">Confirm action</h2>
+                <button type="button" class="km-modal-close" data-close-modal="confirmActionModal" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+            <p class="km-sub" id="confirmActionCopy"></p>
+            <form id="confirmActionForm" method="post" class="km-actions km-actions--end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="confirmActionInput" name="id" value="" />
+                <button type="button" class="km-btn km-btn--outline" data-close-modal="confirmActionModal">Cancel</button>
+                <button type="submit" class="km-btn km-btn--primary" id="confirmActionSubmit">Confirm</button>
+            </form>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            // Dismiss top feedback banners (Admin + Student/Officer)
+            document.querySelectorAll('[data-dismiss-alert]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const alert = btn.closest('.km-alert');
+                    if (alert) alert.remove();
+                });
+            });
+
+            @if (Model.IsAdmin)
+            {
+                <text>
+                const pageEl = document.querySelector('.km-page');
+                const defaultFolderId = pageEl ? (pageEl.dataset.defaultFolderId || '') : '';
+                const toastEl = document.getElementById('kmToast');
+                const toastText = document.getElementById('kmToastText');
+                let toastTimer = 0;
+
+                const showToast = (msg) => {
+                    if (!toastEl || !toastText) return;
+                    toastText.textContent = msg;
+                    toastEl.classList.add('is-show');
+                    window.clearTimeout(toastTimer);
+                    toastTimer = window.setTimeout(() => toastEl.classList.remove('is-show'), 2600);
+                };
+
+                const openModal = id => {
+                    const dlg = document.getElementById(id);
+                    if (dlg && !dlg.open) dlg.showModal();
+                    return dlg;
+                };
+
+                // Collapsible folder cards (chevron button OR clicking header title area, ignoring action buttons)
+                const toggleFolderById = (bodyId) => {
+                    const target = document.getElementById(bodyId || '');
+                    const btn = document.querySelector('[data-folder-toggle="' + bodyId + '"]');
+                    const card = target ? target.closest('[data-folder-card]') : null;
+                    if (!target || !btn || !card) return;
+                    const expanded = btn.getAttribute('aria-expanded') === 'true';
+                    btn.setAttribute('aria-expanded', String(!expanded));
+                    card.dataset.expanded = String(!expanded);
+                    target.hidden = expanded;
+                };
+
+                document.querySelectorAll('[data-folder-toggle]').forEach(btn => {
+                    btn.addEventListener('click', ev => {
+                        ev.stopPropagation();
+                        toggleFolderById(btn.dataset.folderToggle);
+                    });
+                });
+
+                document.querySelectorAll('[data-folder-header-toggle]').forEach(row => {
+                    row.addEventListener('click', ev => {
+                        if (ev.target instanceof Element && ev.target.closest('button, a, form, input, select')) {
+                            return;
+                        }
+                        toggleFolderById(row.dataset.folderHeaderToggle);
+                    });
+                });
+
+                // Uppercase CourseCode input
+                const codeInput = document.getElementById('newCourseCode');
+                if (codeInput) {
+                    codeInput.addEventListener('input', () => {
+                        const pos = codeInput.selectionStart;
+                        codeInput.value = codeInput.value.toUpperCase();
+                        if (pos !== null) codeInput.setSelectionRange(pos, pos);
+                    });
+                }
+
+                // Live course search across visible folders
+                const search = document.getElementById('courseSearch');
+                const courseRows = Array.from(document.querySelectorAll('[data-course-row]'));
+                if (search) {
+                    search.addEventListener('input', () => {
+                        const q = search.value.trim().toLowerCase();
+                        courseRows.forEach(r => {
+                            r.hidden = q.length > 0 && !(r.dataset.search || '').includes(q);
+                        });
+                    });
+                }
+
+                // Open New Folder modal
+                const openNewFolder = () => {
+                    const dlg = openModal('createFolderModal');
+                    const input = document.getElementById('newFolderSection');
+                    if (dlg && input) input.focus();
+                };
+                const newFolderBtn = document.getElementById('openNewFolderBtn');
+                if (newFolderBtn) newFolderBtn.addEventListener('click', openNewFolder);
+                document.querySelectorAll('[data-open-new-folder]').forEach(btn => btn.addEventListener('click', openNewFolder));
+
+                // Open New Course modal: header button defaults to most recent active folder; folder button binds to that folder
+                const openNewCourse = (folderId) => {
+                    const folderSel = document.getElementById('newCourseFolder');
+                    if (folderSel) folderSel.value = folderId || '';
+                    const dlg = openModal('createCourseModal');
+                    if (dlg && codeInput) codeInput.focus();
+                };
+                const newCourseBtn = document.getElementById('openNewCourseBtn');
+                if (newCourseBtn) newCourseBtn.addEventListener('click', () => openNewCourse(defaultFolderId));
+                document.querySelectorAll('[data-add-course-folder]').forEach(btn => {
+                    btn.addEventListener('click', () => openNewCourse(btn.dataset.addCourseFolder || ''));
+                });
+
+                // Edit Folder modal
+                const editFolderId = document.getElementById('editFolderId');
+                const editFolderSection = document.getElementById('editFolderSection');
+                const editFolderAy = document.getElementById('editFolderAy');
+                const editFolderSem = document.getElementById('editFolderSem');
+                document.querySelectorAll('[data-edit-folder-id]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (editFolderId) editFolderId.value = btn.dataset.editFolderId || '';
+                        if (editFolderSection) editFolderSection.value = btn.dataset.editFolderSection || '';
+                        if (editFolderAy) editFolderAy.value = btn.dataset.editFolderAy || '';
+                        if (editFolderSem) editFolderSem.value = btn.dataset.editFolderSem || '1st Semester';
+                        openModal('editFolderModal');
+                        if (editFolderSection) editFolderSection.focus();
+                    });
+                });
+
+                // Edit / Move Course modal
+                const editCode = document.getElementById('editCourseCode');
+                const editTitle = document.getElementById('editCourseTitle');
+                const editInstructor = document.getElementById('editCourseInstructor');
+                const editFolder = document.getElementById('editCourseFolder');
+                document.querySelectorAll('[data-edit-code]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (editCode) editCode.value = btn.dataset.editCode || '';
+                        if (editTitle) editTitle.value = btn.dataset.editTitle || '';
+                        if (editInstructor) editInstructor.value = btn.dataset.editInstructor || '';
+                        if (editFolder) editFolder.value = btn.dataset.editFolder || '';
+                        openModal('editCourseModal');
+                        if (editTitle) editTitle.focus();
+                    });
+                });
+
+                // Copy share link with 2s "Copied!" state + toast feedback
+                document.querySelectorAll('[data-copy-link]').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const url = btn.dataset.copyLink || '';
+                        if (!url) return;
+                        try {
+                            await navigator.clipboard.writeText(url);
+                            btn.textContent = 'Copied!';
+                            showToast('Enrollment link copied to clipboard.');
+                            window.setTimeout(() => { btn.textContent = 'Copy Link'; }, 2000);
+                        } catch {
+                            window.prompt('Copy enrollment link:', url);
+                        }
+                    });
+                });
+
+                // Reusable KOKU confirmation modal (Archive / Restore / Regenerate / Delete)
+                const confirmForm = document.getElementById('confirmActionForm');
+                const confirmInput = document.getElementById('confirmActionInput');
+                const confirmTitle = document.getElementById('confirmActionTitle');
+                const confirmCopy = document.getElementById('confirmActionCopy');
+                const confirmSubmit = document.getElementById('confirmActionSubmit');
+                document.querySelectorAll('[data-confirm-action]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (!confirmForm || !confirmInput) return;
+                        confirmForm.setAttribute('action', btn.dataset.confirmAction || '');
+                        confirmInput.setAttribute('name', btn.dataset.confirmField || 'id');
+                        confirmInput.value = btn.dataset.confirmValue || '';
+                        if (confirmTitle) confirmTitle.textContent = btn.dataset.confirmTitle || 'Confirm action';
+                        if (confirmCopy) confirmCopy.textContent = btn.dataset.confirmCopy || '';
+                        if (confirmSubmit) {
+                            confirmSubmit.textContent = btn.dataset.confirmLabel || 'Confirm';
+                            confirmSubmit.className = btn.dataset.confirmDanger === 'true'
+                                ? 'km-btn km-btn--danger'
+                                : 'km-btn km-btn--primary';
+                        }
+                        openModal('confirmActionModal');
+                    });
+                });
+
+                // Close modals via x button or backdrop click
+                document.querySelectorAll('dialog.km-dialog').forEach(dlg => {
+                    dlg.addEventListener('click', ev => { if (ev.target === dlg) dlg.close(); });
+                });
+                document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const dlg = document.getElementById(btn.dataset.closeModal);
+                        if (dlg && dlg.open) dlg.close();
+                    });
+                });
+                </text>
+            }
+        })();
+    </script>
+}

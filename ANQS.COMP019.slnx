@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ANQS.COMP019.Web/ANQS.COMP019.Web.csproj" />
+  <Project Path="ANQS.COMP019.Tests/ANQS.COMP019.Tests.csproj" />
 </Solution>
