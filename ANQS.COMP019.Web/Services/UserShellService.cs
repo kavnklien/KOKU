@@ -15,7 +15,7 @@ public sealed class UserShellService(
     UserManager<ApplicationUser> userManager,
     TimeProvider timeProvider) : IUserShellService
 {
-    public async Task<UserShell> BuildShellAsync(ClaimsPrincipal principal)
+    public async Task<UserShell> BuildShellAsync(ClaimsPrincipal principal, UserRole? roleOverride = null)
     {
         var user = await userManager.GetUserAsync(principal);
         if (user is null)
@@ -25,16 +25,19 @@ public sealed class UserShellService(
                 FullName = "Guest",
                 FirstName = "Guest",
                 StudentNumber = string.Empty,
-                Role = UserRole.Student
+                Role = roleOverride ?? UserRole.Student
             };
         }
 
         var roles = await userManager.GetRolesAsync(user);
-        var role = ResolveUserRole(roles);
+        var role = roleOverride ?? ResolveUserRole(roles);
 
+        // Mirror AdminService.GetRosterAsync: exclude REJECTED and REMOVED accounts; count only true pending requests.
         var pendingApprovals = role == UserRole.Admin
             ? await dbContext.Users.CountAsync(
-                u => !u.IsApproved || u.AccountStatus != "ACTIVE")
+                u => u.AccountStatus != "REMOVED" &&
+                     u.AccountStatus != "REJECTED" &&
+                     (!u.IsApproved || u.AccountStatus != "ACTIVE"))
             : 0;
 
         var nowUtc = KokuTime.UtcNow(timeProvider);

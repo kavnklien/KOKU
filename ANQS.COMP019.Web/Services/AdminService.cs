@@ -85,6 +85,7 @@ public sealed class AdminService(
                 LastName = user.LastName,
                 StudentNumber = isAdmin ? user.StudentID : string.Empty,
                 Role = role,
+                OfficerPosition = user.OfficerPosition,
                 Status = isApproved ? MemberStatus.Approved : MemberStatus.Pending,
                 EnrollmentStatus = string.IsNullOrWhiteSpace(user.EnrollmentStatus)
                     ? RegisterViewModel.Regular
@@ -249,6 +250,15 @@ public sealed class AdminService(
 
         if (makeOfficer)
         {
+            var trimmedPosition = string.IsNullOrWhiteSpace(officerPosition)
+                ? null
+                : officerPosition.Trim();
+
+            if (trimmedPosition is not null && trimmedPosition.Length > 50)
+            {
+                return new AdminActionResult(false, "Officer position must be 50 characters or fewer.");
+            }
+
             if (!await roleManager.RoleExistsAsync(Roles.Officer))
             {
                 await roleManager.CreateAsync(new IdentityRole(Roles.Officer));
@@ -270,9 +280,7 @@ public sealed class AdminService(
                 await userManager.RemoveFromRoleAsync(user, Roles.Student);
             }
 
-            user.OfficerPosition = string.IsNullOrWhiteSpace(officerPosition)
-                ? user.OfficerPosition
-                : officerPosition.Trim();
+            user.OfficerPosition = trimmedPosition ?? user.OfficerPosition;
         }
         else
         {

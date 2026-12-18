@@ -5,6 +5,7 @@ using ANQS.COMP019.Web.Models.Enums;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ANQS.COMP019.Web.Controllers;
 
@@ -15,6 +16,46 @@ public class CalendarController(
     IToDoService toDoService,
     TimeProvider timeProvider) : Controller
 {
+    private UserShell? _shell;
+
+#if DEBUG
+    private const string RoleCookie = "koku_role";
+#endif
+
+    public override async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next)
+    {
+        UserRole? previewRole = null;
+
+#if DEBUG
+        // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
+        if (IsLocalHost())
+        {
+            if (TryParseRole(Request.Query["role"].ToString(), out var requested))
+            {
+                Response.Cookies.Append(RoleCookie, requested.ToString(), new CookieOptions
+                {
+                    HttpOnly = true,
+                    IsEssential = true,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(1)
+                });
+                previewRole = requested;
+            }
+            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
+                     TryParseRole(saved, out var remembered))
+            {
+                previewRole = remembered;
+            }
+        }
+#endif
+
+        _shell = await userShellService.BuildShellAsync(User, previewRole);
+        ViewData["Shell"] = _shell;
+        await next();
+    }
+
     [HttpGet("/Calendar")]
     [HttpGet("/Calendar/Index")]
     public Task<IActionResult> Index() => RenderCalendar(openCreateOnLoad: false);
@@ -27,7 +68,7 @@ public class CalendarController(
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId)) return Challenge();
 
-        var shell = await userShellService.BuildShellAsync(User);
+        var shell = _shell ?? await userShellService.BuildShellAsync(User);
         ViewData["Shell"] = shell;
         ViewData["Active"] = "Calendar";
         ViewData["Title"] = "Calendar & Tasks";
@@ -55,7 +96,7 @@ public class CalendarController(
 
 #if DEBUG
         // Day-1 empty state preview (localhost only): /Calendar?empty=1
-        if (Request.Host.Host is ("localhost" or "127.0.0.1") && Request.Query["empty"] == "1")
+        if (IsLocalHost() && Request.Query["empty"] == "1")
         {
             schedule = new List<CalendarClassSession>();
             exceptions = new List<ScheduleException>();
@@ -82,4 +123,24 @@ public class CalendarController(
 
         return View("Index", model);
     }
+
+#if DEBUG
+    private bool IsLocalHost()
+    {
+        var host = Request.Host.Host;
+        return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || host == "127.0.0.1";
+    }
+
+    private static bool TryParseRole(string? value, out UserRole role)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "admin": role = UserRole.Admin; return true;
+            case "officer": role = UserRole.Officer; return true;
+            case "student": role = UserRole.Student; return true;
+            default: role = UserRole.Student; return false;
+        }
+    }
+#endif
 }

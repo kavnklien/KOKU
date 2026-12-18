@@ -63,35 +63,76 @@ public class CalendarService(
     // AUTHORIZATION
     // ==================================================
 
-    // Check whether the user can manage calendar entries.
-    private async Task<bool> CanManageCalendarAsync(
+    // Check whether the user can manage calendar entries and whether they hold the Admin role.
+    private async Task<(bool CanManage, bool IsAdmin)> GetManagerRoleAsync(
         string userId)
     {
-        var authorizedUser =
-            from user in dbContext.Users
-            join userRole in dbContext.UserRoles
+        var roleNames = await (
+            from user in dbContext.Users.AsNoTracking()
+            join userRole in dbContext.UserRoles.AsNoTracking()
                 on user.Id equals userRole.UserId
-            join role in dbContext.Roles
+            join role in dbContext.Roles.AsNoTracking()
                 on userRole.RoleId equals role.Id
             where user.Id == userId
                 && user.IsApproved
                 && user.AccountStatus == "ACTIVE"
                 && (role.Name == Roles.Admin ||
                     role.Name == Roles.Officer)
-            select user.Id;
+            select role.Name)
+            .ToListAsync();
 
-        return await authorizedUser.AnyAsync();
+        if (roleNames.Count == 0)
+        {
+            return (false, false);
+        }
+
+        var isAdmin = roleNames.Any(r =>
+            string.Equals(r, Roles.Admin, StringComparison.OrdinalIgnoreCase));
+
+        return (true, isAdmin);
     }
 
-    // Reject unauthorized calendar management requests.
-    private async Task EnsureCanManageCalendarAsync(
+    // Reject unauthorized calendar management requests and return whether the caller is an Admin.
+    private async Task<bool> EnsureCanManageCalendarAsync(
         string userId)
     {
-        if (!await CanManageCalendarAsync(userId))
+        var (canManage, isAdmin) = await GetManagerRoleAsync(userId);
+        if (!canManage)
         {
             throw new UnauthorizedAccessException(
                 "Only approved and active administrators " +
                 "or officers can manage calendar entries.");
+        }
+
+        return isAdmin;
+    }
+
+    // Check whether the specified user holds the Admin role.
+    private Task<bool> IsUserAdminAsync(string userId) =>
+        (from userRole in dbContext.UserRoles.AsNoTracking()
+         join role in dbContext.Roles.AsNoTracking()
+             on userRole.RoleId equals role.Id
+         where userRole.UserId == userId && role.Name == Roles.Admin
+         select userRole.UserId)
+            .AnyAsync();
+
+    // Admins can modify any entry; Class Officers can only modify entries they created (never Admin-authored entries).
+    private async Task EnsureCanModifyCalendarAsync(
+        string actingUserId,
+        bool actingIsAdmin,
+        Calendar calendar)
+    {
+        if (actingIsAdmin)
+        {
+            return;
+        }
+
+        var authorIsAdmin = await IsUserAdminAsync(calendar.UserId);
+        if (authorIsAdmin ||
+            !string.Equals(actingUserId, calendar.UserId, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException(
+                "Class Officers can only modify calendar entries they created.");
         }
     }
 
@@ -263,7 +304,7 @@ public class CalendarService(
         string userId)
     {
         // Verify management permissions.
-        await EnsureCanManageCalendarAsync(userId);
+        var actingIsAdmin = await EnsureCanManageCalendarAsync(userId);
 
         // Retrieve the existing, non-archived calendar entry.
         var calendar = await dbContext.Calendars
@@ -276,6 +317,9 @@ public class CalendarService(
         {
             return null;
         }
+
+        // Enforce Admin/Officer ownership RBAC.
+        await EnsureCanModifyCalendarAsync(userId, actingIsAdmin, calendar);
 
         // Validate and apply the updated information.
         await ValidateAndApplyInputAsync(calendar, model);
@@ -296,7 +340,7 @@ public class CalendarService(
         string userId)
     {
         // Verify management permissions.
-        await EnsureCanManageCalendarAsync(userId);
+        var actingIsAdmin = await EnsureCanManageCalendarAsync(userId);
 
         // Retrieve the existing calendar record.
         var calendar = await dbContext.Calendars
@@ -308,6 +352,9 @@ public class CalendarService(
         {
             return false;
         }
+
+        // Enforce Admin/Officer ownership RBAC.
+        await EnsureCanModifyCalendarAsync(userId, actingIsAdmin, calendar);
 
         // Avoid changing the original archival timestamp.
         if (calendar.IsArchived)

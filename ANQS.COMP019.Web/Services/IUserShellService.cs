@@ -8,5 +8,5 @@ namespace ANQS.COMP019.Web.Services;
 /// </summary>
 public interface IUserShellService
 {
-    Task<UserShell> BuildShellAsync(ClaimsPrincipal principal);
+    Task<UserShell> BuildShellAsync(ClaimsPrincipal principal, UserRole? roleOverride = null);
 }

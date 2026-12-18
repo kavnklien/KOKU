@@ -15,8 +15,8 @@ public class CalendarPageTests
 {
     private sealed class Fixture(params ToDo[] rows) : IToDoService, IUserShellService
     {
-        public Task<UserShell> BuildShellAsync(ClaimsPrincipal principal) =>
-            Task.FromResult(UserShell.ForRole(UserRole.Student));
+        public Task<UserShell> BuildShellAsync(ClaimsPrincipal principal, UserRole? roleOverride = null) =>
+            Task.FromResult(UserShell.ForRole(roleOverride ?? UserRole.Student));
 
         public Task<IReadOnlyList<ToDo>> GetMyTasksAsync(string userId)
         {
