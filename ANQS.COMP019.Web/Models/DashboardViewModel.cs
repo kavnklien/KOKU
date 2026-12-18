@@ -87,9 +87,12 @@ public sealed class ScheduleItem
     public string Title { get; init; } = string.Empty;
     public string TimeSlot { get; init; } = string.Empty;
     public string Room { get; init; } = string.Empty;
-    /// <summary>"F2F" or "Online".</summary>
+    /// <summary>"F2F", "Online", or "Async".</summary>
     public string Modality { get; init; } = "F2F";
     public string Instructor { get; init; } = string.Empty;
+    public bool IsCancelled { get; init; }
+    public bool IsModified { get; init; }
+    public string StatusNote { get; init; } = string.Empty;
 }
 
 public sealed class DashboardViewModel
@@ -122,45 +125,27 @@ public sealed class DashboardViewModel
 
     /// <summary>
     /// Mock dashboard data until the database is wired. Announcements come from <see cref="AnnouncementSeedStore"/>
-    /// so Dashboard, Announcements Board, and the sidebar badge share one source of truth.
-    /// Dates are anchored to Friday, December 18, 2026 so no upcoming deadline appears in the past.
+    /// and schedule/deadlines come from <see cref="CalendarSeedStore"/> so Dashboard, Announcements, and
+    /// Calendar &amp; Tasks share one source of truth.
     /// </summary>
-    public static DashboardViewModel CreateMock(UserShell shell, DateTimeOffset? now = null) => new()
+    public static DashboardViewModel CreateMock(UserShell shell, DateTimeOffset? now = null)
     {
-        Shell = shell,
-        SubjectFilters = AnnouncementsViewModel.Subjects,
-        CompletedTaskCount = 5,
-        EnrollmentStatus = "Regular",
-        EnrolledSubjects = MockSubjects,
-        EnrolledSubjectCount = MockSubjects.Count,
-        TotalSubjectCount = MockSubjects.Count,
+        var anchor = CalendarSeedStore.ManilaNow(now);
 
-        NextUp = new NextUpItem
+        return new()
         {
-            Label = "UPCOMING CLASS",
-            Title = "COMP 019 — Applications Development",
-            When = "Fri, Dec 18 · 4:00 PM – 9:00 PM",
-            Room = "Room E405",
-            DetailsUrl = "/Calendar"
-        },
+            Shell = shell,
+            SubjectFilters = AnnouncementsViewModel.Subjects,
+            CompletedTaskCount = CalendarSeedStore.GetCompletedTaskCount(shell, anchor),
+            EnrollmentStatus = "Regular",
+            EnrolledSubjects = MockSubjects,
+            EnrolledSubjectCount = MockSubjects.Count,
+            TotalSubjectCount = MockSubjects.Count,
 
-        Announcements = AnnouncementSeedStore.GetActive(now ?? DateTimeOffset.Now),
-
-        Deadlines = new List<DeadlineItem>
-        {
-            new() { Id = 1, Title = "ANQS Project Demo Sign-up", CourseCode = "COMP 019",
-                    DueLabel = "Due Tomorrow", DueDetail = "Sat, Dec 19 · 5:00 PM", Tone = "soon" },
-            new() { Id = 2, Title = "Linear Algebra Simulation Lab 4", CourseCode = "MATH 018",
-                    DueLabel = "Due Mon", DueDetail = "Mon, Dec 21 · 11:59 PM", Tone = "week" },
-            new() { Id = 3, Title = "Discrete Structures 2 Problem Set 5", CourseCode = "COMP 005",
-                    DueLabel = "Due Tue", DueDetail = "Tue, Dec 22 · 11:59 PM", Tone = "week" }
-        },
-
-        Schedule = new List<ScheduleItem>
-        {
-            new() { CourseCode = "MATH 018", Title = "Linear Algebra with Simulation Software", TimeSlot = "8:00 AM – 10:00 AM", Room = "Room E301", Modality = "F2F", Instructor = "Prof. L. Mendoza" },
-            new() { CourseCode = "COSC 201", Title = "Logic Design & Digital Computer Circuits", TimeSlot = "1:00 PM – 3:00 PM", Room = "Google Meet", Modality = "Online", Instructor = "Prof. R. Villanueva" },
-            new() { CourseCode = "COMP 019", Title = "Applications Development", TimeSlot = "4:00 PM – 9:00 PM", Room = "Room E405", Modality = "F2F", Instructor = "Prof. Y. Esparrago" }
-        }
-    };
+            NextUp = CalendarSeedStore.GetNextUp(anchor),
+            Announcements = AnnouncementSeedStore.GetActive(anchor),
+            Deadlines = CalendarSeedStore.GetDashboardDeadlines(shell, anchor),
+            Schedule = CalendarSeedStore.GetDashboardSchedule(anchor)
+        };
+    }
 }
