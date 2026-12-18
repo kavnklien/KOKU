@@ -3,18 +3,21 @@ using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Models.Entities;
 using ANQS.COMP019.Web.Models.Enums;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ANQS.COMP019.Web.Services;
 
 /// <summary>
-/// Loads real user profile, role, and badge counts for the shared _Layout shell.
+/// Loads real user profile, role, live badge counts, and read-state-aware notifications
+/// for the shared _Layout shell.
 /// </summary>
 public sealed class UserShellService(
     ApplicationDbContext dbContext,
     UserManager<ApplicationUser> userManager,
-    TimeProvider timeProvider) : IUserShellService
+    TimeProvider timeProvider,
+    IHttpContextAccessor? httpContextAccessor = null) : IUserShellService
 {
     public async Task<UserShell> BuildShellAsync(ClaimsPrincipal principal, UserRole? roleOverride = null)
     {
@@ -34,26 +37,50 @@ public sealed class UserShellService(
         var role = roleOverride ?? ResolveUserRole(roles);
 
         // Mirror AdminService.GetRosterAsync: exclude REJECTED and REMOVED accounts; count true pending requests.
-        var pendingAccountApprovals = role == UserRole.Admin
-            ? await dbContext.Users.CountAsync(
-                u => u.AccountStatus != "REMOVED" &&
-                     u.AccountStatus != "REJECTED" &&
-                     (!u.IsApproved || u.AccountStatus != "ACTIVE"))
-            : 0;
+        var pendingAccountIds = role == UserRole.Admin
+            ? await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.AccountStatus != "REMOVED" &&
+                            u.AccountStatus != "REJECTED" &&
+                            (!u.IsApproved || u.AccountStatus != "ACTIVE"))
+                .OrderBy(u => u.Id)
+                .Select(u => u.Id)
+                .ToListAsync()
+            : [];
+        var pendingAccountApprovals = pendingAccountIds.Count;
 
-        var pendingStudentNumberChanges = role == UserRole.Admin
-            ? await dbContext.Users.CountAsync(
-                u => u.IsApproved &&
-                     u.AccountStatus == "ACTIVE" &&
-                     u.PendingStudentNumber != null)
-            : 0;
+        var pendingSnRequests = role == UserRole.Admin
+            ? await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.IsApproved &&
+                            u.AccountStatus == "ACTIVE" &&
+                            u.PendingStudentNumber != null)
+                .OrderBy(u => u.Id)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.PendingStudentNumber,
+                    u.PendingStudentNumberRequestedAt
+                })
+                .ToListAsync()
+            : [];
+        var pendingStudentNumberChanges = pendingSnRequests.Count;
 
-        var pendingPasswordChanges = role == UserRole.Admin
-            ? await dbContext.Users.CountAsync(
-                u => u.IsApproved &&
-                     u.AccountStatus == "ACTIVE" &&
-                     u.PendingPasswordHash != null)
-            : 0;
+        var pendingPwRequests = role == UserRole.Admin
+            ? await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.IsApproved &&
+                            u.AccountStatus == "ACTIVE" &&
+                            u.PendingPasswordHash != null)
+                .OrderBy(u => u.Id)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.PendingPasswordRequestedAt
+                })
+                .ToListAsync()
+            : [];
+        var pendingPasswordChanges = pendingPwRequests.Count;
 
         var pendingApprovals = pendingAccountApprovals + pendingStudentNumberChanges + pendingPasswordChanges;
 
@@ -80,35 +107,45 @@ public sealed class UserShellService(
 
         if (role == UserRole.Admin && pendingAccountApprovals > 0)
         {
+            var acctKey = $"pending-acct:{pendingAccountApprovals}:{NotificationReadState.ShortHash(string.Join('|', pendingAccountIds))}";
             notifications.Add(new ShellNotificationItem(
                 Title: pendingAccountApprovals == 1
                     ? "1 pending account approval"
                     : $"{pendingAccountApprovals} pending account approvals",
                 Subtitle: "Review new registration requests in Section Roster",
                 Url: "/Roster?filter=pending",
-                Tone: "alert"));
+                Tone: "alert",
+                EventKey: acctKey));
         }
 
         if (role == UserRole.Admin && pendingStudentNumberChanges > 0)
         {
+            var snFingerprint = string.Join('|', pendingSnRequests.Select(x =>
+                $"{x.Id}:{x.PendingStudentNumber}:{x.PendingStudentNumberRequestedAt?.UtcTicks ?? 0}"));
+            var snKey = $"pending-sn:{pendingStudentNumberChanges}:{NotificationReadState.ShortHash(snFingerprint)}";
             notifications.Add(new ShellNotificationItem(
                 Title: pendingStudentNumberChanges == 1
                     ? "1 pending student number change"
                     : $"{pendingStudentNumberChanges} pending student number changes",
                 Subtitle: "Review Student Number requests in Section Roster",
                 Url: "/Roster",
-                Tone: "alert"));
+                Tone: "alert",
+                EventKey: snKey));
         }
 
         if (role == UserRole.Admin && pendingPasswordChanges > 0)
         {
+            var pwFingerprint = string.Join('|', pendingPwRequests.Select(x =>
+                $"{x.Id}:{x.PendingPasswordRequestedAt?.UtcTicks ?? 0}"));
+            var pwKey = $"pending-pw:{pendingPasswordChanges}:{NotificationReadState.ShortHash(pwFingerprint)}";
             notifications.Add(new ShellNotificationItem(
                 Title: pendingPasswordChanges == 1
                     ? "1 pending password change"
                     : $"{pendingPasswordChanges} pending password changes",
                 Subtitle: "Review password change requests in Section Roster",
                 Url: "/Roster",
-                Tone: "alert"));
+                Tone: "alert",
+                EventKey: pwKey));
         }
 
         var recentAnnouncements = await visibleAnnouncementsQuery
@@ -116,6 +153,7 @@ public sealed class UserShellService(
             .Take(3)
             .Select(a => new
             {
+                a.AnnouncementID,
                 a.Title,
                 a.CourseCode,
                 a.CreatedAt,
@@ -131,27 +169,41 @@ public sealed class UserShellService(
                 Title: ann.Title,
                 Subtitle: $"Announcement · {tag} · {posted}",
                 Url: "/Announcements",
-                Tone: ann.UrgencyLevel == UrgencyLevel.Urgent ? "alert" : "teal"));
+                Tone: ann.UrgencyLevel == UrgencyLevel.Urgent ? "alert" : "teal",
+                EventKey: $"ann:{ann.AnnouncementID}:{ann.CreatedAt.Ticks}"));
         }
 
-        var activeTasks = await dbContext.ToDos
-            .AsNoTracking()
-            .Include(t => t.Calendar)
-            .Where(t =>
-                t.UserId == user.Id &&
-                t.Status != ToDoStatus.Completed &&
-                (t.CalendarID == null || (t.Calendar != null && !t.Calendar.IsArchived)))
-            .OrderBy(t => t.Calendar == null || t.Calendar.Deadline == null ? DateTime.MaxValue : t.Calendar.Deadline)
-            .ThenBy(t => t.ToDoID)
-            .Take(3)
-            .ToListAsync();
+        // Align task visibility with ToDoService.GetMyTasksQuery (active account, personal, creator, general, or enrolled).
+        var activeTasks = (user.IsApproved && user.AccountStatus == "ACTIVE")
+            ? await dbContext.ToDos
+                .AsNoTracking()
+                .Include(t => t.Calendar)
+                .Where(t =>
+                    t.UserId == user.Id &&
+                    t.Status != ToDoStatus.Completed &&
+                    (t.CalendarID == null ||
+                     (t.Calendar != null &&
+                      !t.Calendar.IsArchived &&
+                      (t.Calendar.Link == CalendarScheduleCodec.PersonalTaskLink ||
+                       t.Calendar.UserId == user.Id ||
+                       t.Calendar.CourseCode == null ||
+                       dbContext.StudentSubjects.Any(ss =>
+                           ss.UserId == user.Id &&
+                           ss.CourseCode == t.Calendar.CourseCode)))))
+                .OrderBy(t => t.Calendar == null || t.Calendar.Deadline == null ? DateTime.MaxValue : t.Calendar.Deadline)
+                .ThenBy(t => t.ToDoID)
+                .Take(3)
+                .ToListAsync()
+            : [];
 
         foreach (var task in activeTasks)
         {
             var title = task.Calendar?.Title ?? task.CustomTitle ?? "Assigned task";
             var deadline = task.Calendar?.Deadline;
             var effective = ToDoStatusRules.GetEffectiveStatus(task.Status, deadline, nowUtc);
-            var tag = task.Calendar?.CourseCode ?? "Personal";
+            var tag = !string.IsNullOrWhiteSpace(task.Calendar?.CourseCode)
+                ? task.Calendar!.CourseCode!
+                : (CalendarScheduleCodec.IsPersonalTask(task.Calendar) || !task.CalendarID.HasValue ? "Personal" : "General");
             var subtitle = deadline is DateTime dueUtc
                 ? $"{(effective == ToDoStatus.Missing ? "Missing" : "Due")} · {tag} · {KokuTime.ToManila(dueUtc):MMM d, h:mm tt}"
                 : $"Task · {tag}";
@@ -160,8 +212,14 @@ public sealed class UserShellService(
                 Title: title,
                 Subtitle: subtitle,
                 Url: "/Calendar",
-                Tone: effective == ToDoStatus.Missing ? "alert" : "neutral"));
+                Tone: effective == ToDoStatus.Missing ? "alert" : "neutral",
+                EventKey: $"todo:{task.ToDoID}:{(int)effective}:{deadline?.Ticks ?? 0}"));
         }
+
+        var cookieName = NotificationReadState.GetCookieName(user.Id);
+        var cookieValue = httpContextAccessor?.HttpContext?.Request.Cookies[cookieName];
+        var seenKeys = NotificationReadState.ParseSeenKeys(cookieValue);
+        var (resolvedNotifications, unreadCount) = NotificationReadState.ApplyReadState(notifications, seenKeys);
 
         return new UserShell
         {
@@ -171,7 +229,8 @@ public sealed class UserShellService(
             Role = role,
             PendingApprovals = pendingApprovals,
             AnnouncementBadge = activeAnnouncements,
-            Notifications = notifications
+            UnreadNotificationCount = unreadCount,
+            Notifications = resolvedNotifications
         };
     }
 

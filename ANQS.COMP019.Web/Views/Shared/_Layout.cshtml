@@ -91,10 +91,14 @@
         @if (!minimal)
         {
             var notifCount = shell.Notifications.Count;
-            var notifAria = notifCount > 0
-                ? $"Notifications, {notifCount} {(notifCount == 1 ? "item" : "items")}"
-                : "Notifications, no new items";
-            <div class="notif-wrap" id="notifWrap">
+            var unreadCount = shell.UnreadNotificationCount;
+            var notifAria = unreadCount > 0
+                ? $"Notifications, {unreadCount} unread"
+                : (notifCount > 0 ? $"Notifications, {notifCount} {(notifCount == 1 ? "item" : "items")}, all read" : "Notifications, no new items");
+            <div class="notif-wrap" id="notifWrap"
+                 data-notif-url="@Url.Content("~/api/notifications")"
+                 data-mark-read-url="@Url.Content("~/api/notifications/mark-read")"
+                 data-token-url="@Url.Content("~/api/calendar/antiforgery")">
                 <button type="button"
                         class="icon-btn bell"
                         id="notifBtn"
@@ -103,40 +107,39 @@
                         aria-expanded="false"
                         aria-controls="notifPopover">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-                    @if (notifCount > 0)
-                    {
-                        <span class="bell-dot" aria-hidden="true"></span>
-                    }
+                    <span class="bell-dot" id="notifBellDot" aria-hidden="true" hidden="@(unreadCount == 0)"></span>
                 </button>
                 <div class="notif-popover" id="notifPopover" role="region" aria-label="Notifications" hidden>
                     <div class="notif-head">
                         <span class="notif-title">Notifications</span>
-                        @if (notifCount > 0)
+                        <div class="notif-head-actions">
+                            <span class="notif-count" id="notifCount" hidden="@(unreadCount == 0)">@unreadCount</span>
+                            <button type="button" class="notif-mark-read" id="notifMarkReadBtn" hidden="@(unreadCount == 0)">Mark all read</button>
+                        </div>
+                    </div>
+                    <div id="notifListHost">
+                        @if (notifCount == 0)
                         {
-                            <span class="notif-count">@notifCount</span>
+                            <p class="notif-empty">You're all caught up! No new notifications.</p>
+                        }
+                        else
+                        {
+                            <ul class="notif-list">
+                                @foreach (var n in shell.Notifications)
+                                {
+                                    <li>
+                                        <a class="notif-item@(n.IsUnread ? " notif-item--unread" : "")" href="@n.Url" data-event-key="@n.EventKey">
+                                            <span class="notif-dot notif-dot--@n.Tone" aria-hidden="true"></span>
+                                            <span class="notif-body">
+                                                <span class="notif-item-title">@n.Title</span>
+                                                <span class="notif-item-sub">@n.Subtitle</span>
+                                            </span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
                         }
                     </div>
-                    @if (notifCount == 0)
-                    {
-                        <p class="notif-empty">You're all caught up! No new notifications.</p>
-                    }
-                    else
-                    {
-                        <ul class="notif-list">
-                            @foreach (var n in shell.Notifications)
-                            {
-                                <li>
-                                    <a class="notif-item" href="@n.Url">
-                                        <span class="notif-dot notif-dot--@n.Tone" aria-hidden="true"></span>
-                                        <span class="notif-body">
-                                            <span class="notif-item-title">@n.Title</span>
-                                            <span class="notif-item-sub">@n.Subtitle</span>
-                                        </span>
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                    }
                 </div>
             </div>
         }
@@ -275,19 +278,145 @@
                 mq.addEventListener('change', () => { body.classList.remove('nav-open'); sync(); });
                 sync();
 
-                // Live notification bell popover (toggle, click-outside, Esc)
+                // Live notification bell popover (live refresh + persistent per-user read-state clearing)
                 const notifWrap = document.getElementById('notifWrap');
                 const notifBtn = document.getElementById('notifBtn');
                 const notifPopover = document.getElementById('notifPopover');
+                const notifBellDot = document.getElementById('notifBellDot');
+                const notifCountEl = document.getElementById('notifCount');
+                const notifMarkReadBtn = document.getElementById('notifMarkReadBtn');
+                const notifListHost = document.getElementById('notifListHost');
                 if (notifWrap && notifBtn && notifPopover) {
+                    const notifUrl = notifWrap.dataset.notifUrl || '/api/notifications';
+                    const markReadUrl = notifWrap.dataset.markReadUrl || '/api/notifications/mark-read';
+                    const tokenUrl = notifWrap.dataset.tokenUrl || '/api/calendar/antiforgery';
+
+                    const updateBadgeUI = (unreadCount, totalCount) => {
+                        if (notifBellDot) notifBellDot.hidden = unreadCount === 0;
+                        if (notifCountEl) {
+                            notifCountEl.textContent = String(unreadCount);
+                            notifCountEl.hidden = unreadCount === 0;
+                        }
+                        if (notifMarkReadBtn) notifMarkReadBtn.hidden = unreadCount === 0;
+                        const aria = unreadCount > 0
+                            ? `Notifications, ${unreadCount} unread`
+                            : (totalCount > 0
+                                ? `Notifications, ${totalCount} ${totalCount === 1 ? 'item' : 'items'}, all read`
+                                : 'Notifications, no new items');
+                        notifBtn.setAttribute('aria-label', aria);
+                    };
+
+                    const collectDomKeys = () => Array.from(notifPopover.querySelectorAll('[data-event-key]'))
+                        .map(el => el.getAttribute('data-event-key') || '')
+                        .filter(Boolean);
+
+                    const renderNotifications = items => {
+                        if (!notifListHost) return;
+                        notifListHost.textContent = '';
+                        if (!Array.isArray(items) || items.length === 0) {
+                            const empty = document.createElement('p');
+                            empty.className = 'notif-empty';
+                            empty.textContent = "You're all caught up! No new notifications.";
+                            notifListHost.appendChild(empty);
+                            return;
+                        }
+                        const ul = document.createElement('ul');
+                        ul.className = 'notif-list';
+                        items.forEach(item => {
+                            const li = document.createElement('li');
+                            const a = document.createElement('a');
+                            a.className = 'notif-item' + (item.isUnread ? ' notif-item--unread' : '');
+                            a.href = typeof item.url === 'string' && item.url.startsWith('/') ? item.url : '/Home/Index';
+                            if (item.eventKey) a.setAttribute('data-event-key', item.eventKey);
+
+                            const dot = document.createElement('span');
+                            const safeTone = item.tone === 'alert' || item.tone === 'neutral' ? item.tone : 'teal';
+                            dot.className = 'notif-dot notif-dot--' + safeTone;
+                            dot.setAttribute('aria-hidden', 'true');
+
+                            const bodySpan = document.createElement('span');
+                            bodySpan.className = 'notif-body';
+                            const titleSpan = document.createElement('span');
+                            titleSpan.className = 'notif-item-title';
+                            titleSpan.textContent = item.title || '';
+                            const subSpan = document.createElement('span');
+                            subSpan.className = 'notif-item-sub';
+                            subSpan.textContent = item.subtitle || '';
+
+                            bodySpan.appendChild(titleSpan);
+                            bodySpan.appendChild(subSpan);
+                            a.appendChild(dot);
+                            a.appendChild(bodySpan);
+                            li.appendChild(a);
+                            ul.appendChild(li);
+                        });
+                        notifListHost.appendChild(ul);
+                    };
+
+                    const markNotificationsRead = async keys => {
+                        if (!Array.isArray(keys) || keys.length === 0) return;
+                        try {
+                            const tokRes = await fetch(tokenUrl, { cache: 'no-store', redirect: 'error' });
+                            if (!tokRes.ok) return;
+                            const { headerName, requestToken } = await tokRes.json();
+                            await fetch(markReadUrl, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    [headerName]: requestToken
+                                },
+                                body: JSON.stringify({ keys }),
+                                keepalive: true,
+                                redirect: 'error'
+                            });
+                        } catch (_) { }
+                    };
+
+                    const openAndSyncNotifications = async () => {
+                        const initialKeys = collectDomKeys();
+                        // Immediately clear the red badge/dot on click so the UI responds without delay.
+                        updateBadgeUI(0, initialKeys.length);
+
+                        try {
+                            const res = await fetch(notifUrl, { cache: 'no-store', redirect: 'error' });
+                            if (res.ok) {
+                                const data = await res.json();
+                                const liveItems = Array.isArray(data.notifications) ? data.notifications : [];
+                                renderNotifications(liveItems);
+                                const liveKeys = liveItems.map(n => n.eventKey).filter(Boolean);
+                                updateBadgeUI(0, liveItems.length);
+                                if (liveKeys.length > 0) {
+                                    await markNotificationsRead(liveKeys);
+                                }
+                                return;
+                            }
+                        } catch (_) { }
+
+                        if (initialKeys.length > 0) {
+                            await markNotificationsRead(initialKeys);
+                        }
+                    };
+
                     const setNotifOpen = open => {
                         notifPopover.hidden = !open;
                         notifBtn.setAttribute('aria-expanded', String(open));
+                        if (open) {
+                            openAndSyncNotifications();
+                        }
                     };
                     notifBtn.addEventListener('click', ev => {
                         ev.stopPropagation();
                         setNotifOpen(notifPopover.hidden);
                     });
+                    if (notifMarkReadBtn) {
+                        notifMarkReadBtn.addEventListener('click', async ev => {
+                            ev.stopPropagation();
+                            const keys = collectDomKeys();
+                            notifPopover.querySelectorAll('.notif-item--unread').forEach(el => el.classList.remove('notif-item--unread'));
+                            updateBadgeUI(0, keys.length);
+                            await markNotificationsRead(keys);
+                        });
+                    }
                     document.addEventListener('click', ev => {
                         if (!notifPopover.hidden && ev.target instanceof Node && !notifWrap.contains(ev.target)) {
                             setNotifOpen(false);

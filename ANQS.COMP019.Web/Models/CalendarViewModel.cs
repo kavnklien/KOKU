@@ -131,6 +131,8 @@ public sealed class CalendarClassSession
     /// <summary>"Admin" or "Officer".</summary>
     public string AuthorRole { get; set; } = "Admin";
 
+    public bool CanManage { get; set; }
+
     public string Notes { get; set; } = string.Empty;
 
     public int SortMinutes => ParseMinutes(StartTime);
@@ -293,6 +295,8 @@ public sealed class CalendarTaskItem
 {
     public int Id { get; set; }
 
+    public int? CalendarId { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     /// <summary>"General" or a BSCS 2-5 course code.</summary>
@@ -320,6 +324,8 @@ public sealed class CalendarTaskItem
 
     /// <summary>"Admin", "Officer", or "Student".</summary>
     public string AuthorRole { get; set; } = "Student";
+
+    public bool CanManage { get; set; }
 }
 
 /// <summary>

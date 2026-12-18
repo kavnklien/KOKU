@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
@@ -98,6 +99,103 @@ public class ToDoApiController(
             ToDoSummaryResponse.FromTasks(tasks);
 
         return Ok(summary);
+    }
+
+
+    // ==================================================
+    // PERSONAL TASK CRUD
+    // ==================================================
+
+    // POST: /api/todos
+    [HttpPost]
+    public async Task<IActionResult> CreatePersonal(
+        [FromBody] PersonalTaskInputModel model)
+    {
+        var userId = GetCurrentUserId();
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var created = await toDoService.CreatePersonalAsync(model, userId);
+            return StatusCode(
+                StatusCodes.Status201Created,
+                ToDoResponse.FromEntity(created));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // POST: /api/todos/10/update
+    [HttpPost("{toDoId:int}/update")]
+    [HttpPut("{toDoId:int}")]
+    public async Task<IActionResult> UpdatePersonal(
+        int toDoId,
+        [FromBody] PersonalTaskInputModel model)
+    {
+        var userId = GetCurrentUserId();
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var updated = await toDoService.UpdatePersonalAsync(toDoId, model, userId);
+            if (updated is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(ToDoResponse.FromEntity(updated));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // POST: /api/todos/10/delete
+    [HttpPost("{toDoId:int}/delete")]
+    [HttpDelete("{toDoId:int}")]
+    public async Task<IActionResult> DeletePersonal(
+        int toDoId)
+    {
+        var userId = GetCurrentUserId();
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var deleted = await toDoService.DeletePersonalAsync(toDoId, userId);
+            if (!deleted)
+            {
+                return NotFound();
+            }
+
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 
 
