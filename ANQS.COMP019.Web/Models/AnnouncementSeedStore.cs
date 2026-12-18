@@ -39,7 +39,7 @@ public static class AnnouncementSeedStore
                 Tag = "General",
                 IsPinned = true,
                 IsUrgent = true,
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin",
                 PostedAt = Dec(17, 16, 30),
                 ExpiresAt = LocalAt(now, 3, 17, 0)
@@ -121,7 +121,7 @@ public static class AnnouncementSeedStore
                 Tag = "COSC 201",
                 IsPinned = false,
                 IsUrgent = false,
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin",
                 PostedAt = Dec(11, 11, 0)
             },
@@ -158,7 +158,7 @@ public static class AnnouncementSeedStore
                 Tag = "General",
                 IsPinned = false,
                 IsUrgent = false,
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin",
                 PostedAt = Dec(5, 13, 25)
             },
@@ -170,7 +170,7 @@ public static class AnnouncementSeedStore
                 Tag = "COSC 201",
                 IsPinned = false,
                 IsUrgent = false,
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin",
                 PostedAt = Dec(4, 10, 0),
                 ExpiresAt = LocalAt(now, -2, 17, 0)

@@ -40,9 +40,9 @@ public sealed class UserShell
     {
         var (fullName, firstName, studentNumber) = role switch
         {
-            UserRole.Admin => ("Kavin Klien Quinto", "Kavin", "2025-01037-MN-0"),
-            UserRole.Officer => ("Maria Santos", "Maria", "2025-00912-MN-0"),
-            _ => ("Patricia Anne Lim", "Patricia", "2025-01120-MN-0")
+            UserRole.Admin => ("Sample Student", "Sample", "0000-00000-MN-0"),
+            UserRole.Officer => ("Maria Santos", "Maria", "0000-00001-MN-0"),
+            _ => ("Patricia Anne Lim", "Patricia", "0000-00002-MN-0")
         };
 
         return new()

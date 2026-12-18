@@ -53,7 +53,7 @@ public static class CalendarSeedStore
             Location = "Room E408",
             Modality = "F2F",
             Instructor = "Prof. R. Santos",
-            AuthorName = "Kavin Klien Quinto",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "Lecture session. Bring graph & tree complexity handouts."
         },
@@ -89,7 +89,7 @@ public static class CalendarSeedStore
             Location = "Room E414",
             Modality = "F2F",
             Instructor = "Prof. C. Bautista",
-            AuthorName = "Kavin Klien Quinto",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "Case discussion on professional and digital ethics."
         },
@@ -125,7 +125,7 @@ public static class CalendarSeedStore
             Location = "Google Meet · Lab S502",
             Modality = "Online",
             Instructor = "Prof. R. Santos",
-            AuthorName = "Kavin Klien Quinto",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "Laboratory coding & repository code walkthrough."
         },
@@ -162,7 +162,7 @@ public static class CalendarSeedStore
             Location = "PUP Gym",
             Modality = "F2F",
             Instructor = "Prof. D. Aquino",
-            AuthorName = "Kavin Klien Quinto",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "Wear complete PE uniform, rubber shoes, and bring water."
         },
@@ -178,8 +178,8 @@ public static class CalendarSeedStore
             Recurrence = "Weekly",
             Location = "Room E414 / S508",
             Modality = "F2F",
-            Instructor = "Prof. Y. Esparrago",
-            AuthorName = "Kavin Klien Quinto",
+            Instructor = "Sample Instructor",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "ANQS sprint demo check-in and integration review."
         },
@@ -215,7 +215,7 @@ public static class CalendarSeedStore
             Location = "Room E408",
             Modality = "F2F",
             Instructor = "Prof. R. Villanueva",
-            AuthorName = "Kavin Klien Quinto",
+            AuthorName = "Sample Student",
             AuthorRole = "Admin",
             Notes = "Sequential circuits, Karnaugh maps, and flip-flop lab."
         }
@@ -344,7 +344,7 @@ public static class CalendarSeedStore
                 IsUrgent = true,
                 IsCompleted = false,
                 Notes = "Reserve a 15-minute group slot before 5:00 PM.",
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin"
             },
             new CalendarTaskItem
@@ -435,7 +435,7 @@ public static class CalendarSeedStore
                 DueAt = LocalAt(anchor, 6, 17, 0),
                 IsCompleted = true,
                 Notes = "README, setup steps, Big-O notes, and team contributions.",
-                AuthorName = "Kavin Klien Quinto",
+                AuthorName = "Sample Student",
                 AuthorRole = "Admin"
             },
             new CalendarTaskItem
@@ -470,7 +470,7 @@ public static class CalendarSeedStore
                 OriginalDate = "2026-12-17",
                 Status = "Cancelled",
                 Reason = "Weather advisory",
-                UpdatedByUserName = "Kavin Klien Quinto",
+                UpdatedByUserName = "Sample Student",
                 UpdatedAt = anchor.AddDays(-1)
             },
             // MOCK DATA: Sat Dec 19 COMP 005 shifted Online for that session only (other Saturdays stay F2F).

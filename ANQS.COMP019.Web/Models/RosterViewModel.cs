@@ -113,28 +113,28 @@ public sealed class RosterViewModel
         var members = new List<RosterMember>
         {
             // ---- Pending registrations ----
-            new() { Id = "101", FirstName = "Juan Miguel", LastName = "Dela Cruz", StudentNumber = "2025-01214-MN-0", Status = MemberStatus.Pending,
+            new() { Id = "101", FirstName = "Juan Miguel", LastName = "Dela Cruz", StudentNumber = "0000-00101-MN-0", Status = MemberStatus.Pending,
                     EnrollmentStatus = "Regular", Subjects = all,
                     RequestedAt = "Dec 6, 2026 · 9:12 AM", RequestedOn = new DateTime(2026, 12, 6, 9, 12, 0) },
-            new() { Id = "102", FirstName = "Angela Mae", LastName = "Reyes", StudentNumber = "2025-01388-MN-0", Status = MemberStatus.Pending,
+            new() { Id = "102", FirstName = "Angela Mae", LastName = "Reyes", StudentNumber = "0000-00102-MN-0", Status = MemberStatus.Pending,
                     EnrollmentStatus = "Irregular", Subjects = new[] { "COMP 019", "COSC 201", "MATH 018" },
                     RequestedAt = "Dec 5, 2026 · 7:48 PM", RequestedOn = new DateTime(2026, 12, 5, 19, 48, 0) },
-            new() { Id = "103", FirstName = "Mark Anthony", LastName = "Santos", StudentNumber = "2024-04471-MN-0", Status = MemberStatus.Pending,
+            new() { Id = "103", FirstName = "Mark Anthony", LastName = "Santos", StudentNumber = "0000-00103-MN-0", Status = MemberStatus.Pending,
                     EnrollmentStatus = "Irregular", Subjects = new[] { "COMP 005", "COMP 006", "GEED 008", "PATHFIT 003" },
                     RequestedAt = "Dec 5, 2026 · 2:30 PM", RequestedOn = new DateTime(2026, 12, 5, 14, 30, 0) },
 
             // ---- Approved members ----
-            new() { Id = "1", FirstName = "Kavin Klien", LastName = "Quinto", StudentNumber = "2025-01037-MN-0", Role = UserRole.Admin, EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "2", FirstName = "Maria", LastName = "Santos", StudentNumber = "2025-00912-MN-0", Role = UserRole.Officer, EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "3", FirstName = "John", LastName = "Reyes", StudentNumber = "2025-00655-MN-0", Role = UserRole.Officer, EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "4", FirstName = "Patricia Anne", LastName = "Lim", StudentNumber = "2025-01120-MN-0", EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "5", FirstName = "Carlo Gabriel", LastName = "Mendoza", StudentNumber = "2025-00877-MN-0", EnrollmentStatus = "Irregular",
+            new() { Id = "1", FirstName = "Sample", LastName = "Student", StudentNumber = "0000-00000-MN-0", Role = UserRole.Admin, EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "2", FirstName = "Maria", LastName = "Santos", StudentNumber = "0000-00001-MN-0", Role = UserRole.Officer, EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "3", FirstName = "John", LastName = "Reyes", StudentNumber = "0000-00003-MN-0", Role = UserRole.Officer, EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "4", FirstName = "Patricia Anne", LastName = "Lim", StudentNumber = "0000-00002-MN-0", EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "5", FirstName = "Carlo Gabriel", LastName = "Mendoza", StudentNumber = "0000-00005-MN-0", EnrollmentStatus = "Irregular",
                     Subjects = new[] { "COMP 019", "COSC 201", "MATH 018", "GEED 008" } },
-            new() { Id = "6", FirstName = "Bianca Nicole", LastName = "Torres", StudentNumber = "2025-01302-MN-0", EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "7", FirstName = "Rafael", LastName = "Villanueva", StudentNumber = "2025-00743-MN-0", EnrollmentStatus = "Irregular",
+            new() { Id = "6", FirstName = "Bianca Nicole", LastName = "Torres", StudentNumber = "0000-00006-MN-0", EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "7", FirstName = "Rafael", LastName = "Villanueva", StudentNumber = "0000-00007-MN-0", EnrollmentStatus = "Irregular",
                     Subjects = new[] { "COMP 005", "COMP 006" } },
-            new() { Id = "8", FirstName = "Sofia Isabel", LastName = "Cruz", StudentNumber = "2025-01459-MN-0", EnrollmentStatus = "Regular", Subjects = all },
-            new() { Id = "9", FirstName = "Daniel Joseph", LastName = "Ramos", StudentNumber = "2025-00588-MN-0", EnrollmentStatus = "Regular", Subjects = all }
+            new() { Id = "8", FirstName = "Sofia Isabel", LastName = "Cruz", StudentNumber = "0000-00008-MN-0", EnrollmentStatus = "Regular", Subjects = all },
+            new() { Id = "9", FirstName = "Daniel Joseph", LastName = "Ramos", StudentNumber = "0000-00009-MN-0", EnrollmentStatus = "Regular", Subjects = all }
         };
 
         // Must run BEFORE redaction, which blanks student numbers.
