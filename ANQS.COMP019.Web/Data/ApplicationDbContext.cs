@@ -8,6 +8,8 @@ namespace ANQS.COMP019.Web.Data
         DbContextOptions<ApplicationDbContext> options)
         : IdentityDbContext<ApplicationUser>(options)
     {
+        public DbSet<CourseFolder> CourseFolders => Set<CourseFolder>();
+
         public DbSet<Subject> Subjects => Set<Subject>();
 
         public DbSet<StudentSubject> StudentSubjects => Set<StudentSubject>();
@@ -26,6 +28,29 @@ namespace ANQS.COMP019.Web.Data
             builder.Entity<ApplicationUser>()
                 .HasIndex(u => u.StudentID)
                 .IsUnique();
+
+            // Course folders: unique share tokens and unique (SectionName, AcademicYear, Semester).
+            builder.Entity<CourseFolder>()
+                .HasIndex(f => f.ShareToken)
+                .IsUnique();
+
+            builder.Entity<CourseFolder>()
+                .HasIndex(f => new { f.SectionName, f.AcademicYear, f.Semester })
+                .IsUnique();
+
+            // Subject optional folder relationship (Restrict so non-empty folders cannot be hard-deleted).
+            builder.Entity<Subject>()
+                .HasOne(s => s.CourseFolder)
+                .WithMany(f => f.Subjects)
+                .HasForeignKey(s => s.CourseFolderId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Composite uniqueness per folder while preserving existing CourseCode PK/FKs.
+            builder.Entity<Subject>()
+                .HasIndex(s => new { s.CourseFolderId, s.CourseCode })
+                .IsUnique()
+                .HasFilter("[CourseFolderId] IS NOT NULL");
 
             // Prevent duplicate enrollment in the same subject.
             builder.Entity<StudentSubject>()

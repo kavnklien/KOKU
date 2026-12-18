@@ -145,6 +145,7 @@ public sealed class AdminService(
 
         var catalogSubjects = await dbContext.Subjects
             .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .OrderBy(s => s.CourseCode)
             .Select(s => new { s.CourseCode, s.CourseTitle })
             .ToListAsync();

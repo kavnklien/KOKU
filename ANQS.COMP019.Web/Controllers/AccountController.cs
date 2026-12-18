@@ -81,7 +81,7 @@ namespace ANQS.COMP019.Web.Controllers
         // GET: /Account/Register
         [HttpGet]
         [AllowAnonymous]
-        public async Task<IActionResult> Register()
+        public async Task<IActionResult> Register(string? returnUrl = null)
         {
             if (User.Identity?.IsAuthenticated == true)
             {
@@ -93,6 +93,8 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
+            SetRegisterReturnContext(returnUrl);
+
             return View(new RegisterViewModel
             {
                 AvailableSubjects = await accountService.GetAvailableSubjectsAsync()
@@ -103,8 +105,10 @@ namespace ANQS.COMP019.Web.Controllers
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(RegisterViewModel model)
+        public async Task<IActionResult> Register(RegisterViewModel model, string? returnUrl = null)
         {
+            var safeReturnUrl = SetRegisterReturnContext(returnUrl);
+
             if (!ModelState.IsValid)
             {
                 model.AvailableSubjects = await accountService.GetAvailableSubjectsAsync();
@@ -125,10 +129,27 @@ namespace ANQS.COMP019.Web.Controllers
             }
 
             // Pass registrant info to trigger the Pending Approval pop-up modal on Login.cshtml.
+            // Normal PENDING Admin approval remains strictly enforced.
             TempData["PendingFirstName"] = model.FirstName;
             TempData["PendingStudentNumber"] = model.StudentNumber;
 
-            return RedirectToAction(nameof(Login));
+            return safeReturnUrl is not null
+                ? RedirectToAction(nameof(Login), new { returnUrl = safeReturnUrl })
+                : RedirectToAction(nameof(Login));
+        }
+
+        private string? SetRegisterReturnContext(string? returnUrl)
+        {
+            var safeReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? returnUrl
+                : null;
+
+            ViewData["ReturnUrl"] = safeReturnUrl;
+            ViewData["IsJoinReturnUrl"] = safeReturnUrl is not null &&
+                (safeReturnUrl.StartsWith("/join/", StringComparison.OrdinalIgnoreCase) ||
+                 safeReturnUrl.StartsWith("/Courses/Join/", StringComparison.OrdinalIgnoreCase));
+
+            return safeReturnUrl;
         }
 
         // GET: /Account/ChangePassword

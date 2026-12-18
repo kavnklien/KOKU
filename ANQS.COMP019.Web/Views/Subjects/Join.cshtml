@@ -1,0 +1,235 @@
+@model ANQS.COMP019.Web.Models.CourseFolderJoinViewModel
+@using ANQS.COMP019.Web.Models
+@{
+    Layout = null;
+    ViewData["Title"] = Model.IsValid ? $"Join {Model.SectionName}" : "Enrollment Link Inactive";
+    var isIrregular = string.Equals(Model.EnrollmentMode, RegisterViewModel.Irregular, StringComparison.OrdinalIgnoreCase);
+    var returnUrl = Model.IsValid
+        ? (Url.RouteUrl("JoinFolderShort", new { slug = Model.ShareSlug, token = Model.ShareToken }) ?? $"/Courses/Join/{Model.ShareToken}")
+        : $"/Courses/Join/{Model.ShareToken}";
+    var enrollAllLabel = $"Enroll in All {Model.Courses.Count} Course{(Model.Courses.Count == 1 ? "" : "s")}";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - KOKU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/css/koku-auth.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="join-page">
+        <header class="join-header">
+            <a class="join-brand" href="@(Model.IsActiveUser ? "/Home/Index" : "/Account/Login")" aria-label="KOKU home">
+                <img src="~/images/koku-mascot.png" alt="KOKU mascot" width="38" height="38" />
+                <span>
+                    <span class="join-brand-name">KOKU</span>
+                    <span class="join-brand-sub">CLASS BULLETIN &amp; HUB</span>
+                </span>
+            </a>
+            @if (Model.IsActiveUser)
+            {
+                <a class="join-nav-link" asp-controller="Subjects" asp-action="Index">Back to My Courses</a>
+            }
+        </header>
+
+        <main class="join-main">
+            @if (!Model.IsValid)
+            {
+                <section class="join-card join-card--inactive" aria-labelledby="inactiveHeading">
+                    <div class="join-status-icon" aria-hidden="true">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" />
+                        </svg>
+                    </div>
+                    <h1 id="inactiveHeading">@(Model.InactiveReason ?? "This enrollment link is no longer active.")</h1>
+                    <p class="join-lead">This course folder link may have been disabled, regenerated, or archived. Ask your Class President for an active enrollment link.</p>
+                    <div class="join-inactive-actions">
+                        @if (Model.IsActiveUser)
+                        {
+                            <a class="join-btn join-btn--primary" asp-controller="Home" asp-action="Index">Back to Dashboard</a>
+                            <a class="join-btn join-btn--outline" asp-controller="Subjects" asp-action="Index">View My Courses</a>
+                        }
+                        else
+                        {
+                            <a class="join-btn join-btn--primary" asp-controller="Account" asp-action="Login">Sign In to KOKU</a>
+                        }
+                    </div>
+                </section>
+            }
+            else
+            {
+                <section class="join-card" aria-labelledby="joinHeading">
+                    <div class="join-card-top">
+                        <div class="join-pills">
+                            <span class="join-section-pill">@Model.SectionName</span>
+                            <span class="join-count-pill">@Model.Courses.Count Active Course@(Model.Courses.Count == 1 ? "" : "s")</span>
+                        </div>
+                        <h1 id="joinHeading">Join @Model.SectionName Courses</h1>
+                        <p class="join-term">One link covers all active courses in @Model.SectionName &middot; AY @Model.AcademicYear &middot; @Model.Semester</p>
+                    </div>
+
+                    @if (TempData["JoinError"] is string joinErr)
+                    {
+                        <div class="join-alert join-alert--error" role="alert">@joinErr</div>
+                    }
+
+                    @if (Model.Courses.Count == 0)
+                    {
+                        <div class="join-empty">
+                            <h2>No active courses added yet</h2>
+                            <p>Your Class President hasn't added courses to this folder yet. Check back soon.</p>
+                        </div>
+                    }
+                    else if (Model.IsActiveUser)
+                    {
+                        <form action="@returnUrl" method="post" class="join-form" id="joinFolderForm">
+                            @Html.AntiForgeryToken()
+
+                            <div class="join-mode-block">
+                                <span class="join-label" id="joinModeLabel">Enrollment Mode</span>
+                                <div class="join-seg" role="radiogroup" aria-labelledby="joinModeLabel">
+                                    <label class="join-seg-opt">
+                                        <input type="radio" name="enrollmentMode" value="Regular" checked="@(!isIrregular)" />
+                                        <span>Regular &mdash; Enroll in all active courses</span>
+                                    </label>
+                                    <label class="join-seg-opt">
+                                        <input type="radio" name="enrollmentMode" value="Irregular" checked="@isIrregular" />
+                                        <span>Irregular &mdash; Select specific courses</span>
+                                    </label>
+                                </div>
+                                <p class="join-hint" id="joinModeHint">
+                                    @(isIrregular
+                                        ? "Select the specific courses in this folder you want to enroll in. Existing enrollments elsewhere stay untouched."
+                                        : "1-click enrollment: enrolls you in every active course listed below. Already-enrolled courses are skipped safely.")
+                                </p>
+                            </div>
+
+                            <div class="join-check-list" id="joinCourseGrid" data-mode="@(isIrregular ? "irregular" : "regular")">
+                                @foreach (var course in Model.Courses)
+                                {
+                                    var isChecked = !isIrregular || course.AlreadyEnrolled;
+                                    <label class="join-check-card">
+                                        <input type="checkbox"
+                                               name="selectedCourseCodes"
+                                               value="@course.CourseCode"
+                                               checked="@isChecked" />
+                                        <span class="join-check-content">
+                                            <span class="join-check-top">
+                                                <span class="join-code-pill">@course.CourseCode</span>
+                                                @if (course.AlreadyEnrolled)
+                                                {
+                                                    <span class="join-enrolled-badge">Already enrolled</span>
+                                                }
+                                            </span>
+                                            <span class="join-course-title">@course.CourseTitle</span>
+                                            @if (!string.IsNullOrWhiteSpace(course.InstructorName))
+                                            {
+                                                <span class="join-course-instructor">
+                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" /></svg>
+                                                    <span>@course.InstructorName</span>
+                                                </span>
+                                            }
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+
+                            <button type="submit"
+                                    class="join-btn join-btn--primary join-btn--full"
+                                    id="joinSubmitBtn"
+                                    data-regular-label="@enrollAllLabel"
+                                    data-irregular-label="Confirm Enrollment">
+                                @(isIrregular ? "Confirm Enrollment" : enrollAllLabel)
+                            </button>
+                            <a class="join-btn join-btn--outline join-btn--full" asp-controller="Subjects" asp-action="Index">Cancel</a>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="join-course-section">
+                            <h2 class="join-section-label">Courses Included</h2>
+                            <ul class="join-course-list">
+                                @foreach (var course in Model.Courses)
+                                {
+                                    <li class="join-course-row">
+                                        <span class="join-code-pill">@course.CourseCode</span>
+                                        <span class="join-course-title">@course.CourseTitle</span>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+
+                        @if (Model.IsSignedIn)
+                        {
+                            <div class="join-alert join-alert--warn" role="status">
+                                <strong>Account approval pending</strong>
+                                <span>Your account must be approved by your Class President before you can enroll in courses.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="join-auth-actions">
+                                <div class="join-auth-block">
+                                    <p class="join-caption">Already have a KOKU account?</p>
+                                    <a class="join-btn join-btn--primary join-btn--full" href="@Url.Action("Login", "Account", new { returnUrl })">Sign in to Enroll</a>
+                                </div>
+                                <div class="join-auth-divider" aria-hidden="true"><span>or</span></div>
+                                <div class="join-auth-block">
+                                    <p class="join-caption">New to KOKU? Requires Class President approval.</p>
+                                    <a class="join-btn join-btn--outline join-btn--full" href="@Url.Action("Register", "Account", new { returnUrl })">Create Account</a>
+                                </div>
+                            </div>
+                        }
+                    }
+                </section>
+            }
+        </main>
+
+        <footer class="join-footer">
+            <span>KOKU &middot; Class Bulletin &amp; Academic Hub</span>
+        </footer>
+    </div>
+
+    @if (Model.IsValid && Model.IsActiveUser && Model.Courses.Count > 0)
+    {
+        <script>
+            (() => {
+                const form = document.getElementById('joinFolderForm');
+                if (!form) return;
+                const grid = document.getElementById('joinCourseGrid');
+                const hint = document.getElementById('joinModeHint');
+                const submitBtn = document.getElementById('joinSubmitBtn');
+                const radios = form.querySelectorAll('input[name="enrollmentMode"]');
+                const boxes = Array.from(form.querySelectorAll('input[name="selectedCourseCodes"]'));
+
+                function syncMode() {
+                    const selected = form.querySelector('input[name="enrollmentMode"]:checked');
+                    const irregular = selected && selected.value === 'Irregular';
+                    if (grid) grid.dataset.mode = irregular ? 'irregular' : 'regular';
+                    if (hint) {
+                        hint.textContent = irregular
+                            ? 'Select the specific courses in this folder you want to enroll in. Existing enrollments elsewhere stay untouched.'
+                            : '1-click enrollment: enrolls you in every active course listed below. Already-enrolled courses are skipped safely.';
+                    }
+                    if (submitBtn) {
+                        submitBtn.textContent = irregular
+                            ? (submitBtn.dataset.irregularLabel || 'Confirm Enrollment')
+                            : (submitBtn.dataset.regularLabel || 'Confirm Enrollment');
+                    }
+                    if (!irregular) {
+                        boxes.forEach(b => { b.checked = true; });
+                    }
+                }
+
+                radios.forEach(r => r.addEventListener('change', syncMode));
+                syncMode();
+            })();
+        </script>
+    }
+</body>
+</html>

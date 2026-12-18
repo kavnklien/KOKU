@@ -7,6 +7,8 @@
     var sectionName = AppOptions.Value.SectionName;
     var institution = AppOptions.Value.Institution;
     var availableSubjects = Model?.AvailableSubjects ?? [];
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    var isJoinReturnUrl = ViewData["IsJoinReturnUrl"] as bool? == true;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -37,7 +39,19 @@
                 <h1 id="registerTitle">Create your account</h1>
                 <p class="lead">Join @sectionName on KOKU to access class announcements, schedules, resources, and academic tasks.</p>
 
+                @if (isJoinReturnUrl)
+                {
+                    <div class="join-alert join-alert--teal" role="status">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 10.5v5.5M12 7.5h.01" /></svg>
+                        <span>You're registering to join a section course folder. After the Class President approves your account, sign in and open the link again to confirm your courses.</span>
+                    </div>
+                }
+
                 <form asp-action="Register" method="post" id="registerForm" novalidate>
+                    @if (!string.IsNullOrWhiteSpace(returnUrl))
+                    {
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    }
                     <div asp-validation-summary="ModelOnly" id="formAlert" role="alert"></div>
                     <p class="req-note"><span class="req" aria-hidden="true">*</span> Required fields</p>
 

@@ -70,6 +70,8 @@ public class AccountService(
 
     public async Task<IReadOnlyList<SubjectOptionItem>> GetAvailableSubjectsAsync() =>
         await dbContext.Subjects
+            .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .OrderBy(s => s.CourseCode)
             .Select(s => new SubjectOptionItem
             {
@@ -92,6 +94,8 @@ public class AccountService(
         }
 
         var availableSubjects = await dbContext.Subjects
+            .AsNoTracking()
+            .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
             .Select(s => s.CourseCode)
             .ToListAsync();
 

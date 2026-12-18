@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218131859_AddPendingPasswordChange";
+    public override string LastMigrationId => "20261218141017_AddSubjectInstructorName";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -250,6 +250,57 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Calendars");
             });
 
+        modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.CourseFolder", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AcademicYear")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsShareLinkEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<string>("SectionName")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<string>("Semester")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("ShareToken")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ShareToken")
+                    .IsUnique();
+
+                b.HasIndex("SectionName", "AcademicYear", "Semester")
+                    .IsUnique();
+
+                b.ToTable("CourseFolders");
+            });
+
         modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.StudentSubject", b =>
             {
                 var studentSubjectID = b.Property<int>("StudentSubjectID")
@@ -283,12 +334,29 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
 
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int?>("CourseFolderId")
+                    .HasColumnType("int");
+
                 b.Property<string>("CourseTitle")
                     .IsRequired()
                     .HasMaxLength(150)
                     .HasColumnType("nvarchar(150)");
 
+                b.Property<string>("InstructorName")
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("bit");
+
                 b.HasKey("CourseCode");
+
+                b.HasIndex("CourseFolderId", "CourseCode")
+                    .IsUnique()
+                    .HasFilter("[CourseFolderId] IS NOT NULL");
 
                 b.ToTable("Subjects");
             });
@@ -520,6 +588,16 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.Subject", b =>
+            {
+                b.HasOne("ANQS.COMP019.Web.Models.Entities.CourseFolder", "CourseFolder")
+                    .WithMany("Subjects")
+                    .HasForeignKey("CourseFolderId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("CourseFolder");
+            });
+
         modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.ToDo", b =>
             {
                 b.HasOne("ANQS.COMP019.Web.Models.Entities.Calendar", "Calendar")
@@ -587,6 +665,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ANQS.COMP019.Web.Models.Entities.CourseFolder", b =>
+            {
+                b.Navigation("Subjects");
             });
 #pragma warning restore 612, 618
     }
