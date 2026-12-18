@@ -15,7 +15,8 @@ public class CalendarController(
     IUserShellService userShellService,
     IToDoService toDoService,
     TimeProvider timeProvider,
-    ISubjectService? subjectService = null) : Controller
+    ISubjectService? subjectService = null,
+    ICalendarService? calendarService = null) : Controller
 {
     private UserShell? _shell;
 
@@ -76,17 +77,37 @@ public class CalendarController(
 
         var manilaNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KokuTime.ManilaZone);
         var tasks = (await toDoService.GetMyTasksAsync(userId))
-            .Select(t => new CalendarTaskItem
+            .Select(t =>
             {
-                Id = t.ToDoID,
-                Title = t.Calendar?.Title ?? t.CustomTitle ?? "Task",
-                CourseCode = t.Calendar?.CourseCode ?? "General",
-                Scope = t.CalendarID.HasValue ? "Class" : "Personal",
-                DueAt = t.Calendar?.Deadline is DateTime utc
-                    ? new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)) : null,
-                IsCompleted = t.Status == ToDoStatus.Completed,
-                IsMissing = t.Status == ToDoStatus.Missing,
-                Notes = t.Calendar?.Body ?? string.Empty
+                var isPersonal = !t.CalendarID.HasValue || CalendarScheduleCodec.IsPersonalTask(t.Calendar);
+                var authorUser = t.Calendar?.User;
+                var authorName = isPersonal
+                    ? shell.FullName
+                    : (authorUser is not null
+                        ? $"{authorUser.FirstName} {authorUser.LastName}".Trim()
+                        : string.Empty);
+                var canManage = isPersonal
+                    || shell.IsAdmin
+                    || (shell.IsOfficer &&
+                        t.Calendar is not null &&
+                        string.Equals(t.Calendar.UserId, userId, StringComparison.Ordinal));
+
+                return new CalendarTaskItem
+                {
+                    Id = t.ToDoID,
+                    CalendarId = t.CalendarID,
+                    Title = t.Calendar?.Title ?? t.CustomTitle ?? "Task",
+                    CourseCode = t.Calendar?.CourseCode ?? "General",
+                    Scope = isPersonal ? "Personal" : "Class",
+                    DueAt = t.Calendar?.Deadline is DateTime utc
+                        ? new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)) : null,
+                    IsCompleted = t.Status == ToDoStatus.Completed,
+                    IsMissing = t.Status == ToDoStatus.Missing,
+                    Notes = t.Calendar?.Body ?? string.Empty,
+                    AuthorName = authorName,
+                    AuthorRole = isPersonal ? shell.Role.ToString() : (string.Equals(t.Calendar?.UserId, userId, StringComparison.Ordinal) ? shell.Role.ToString() : "Officer"),
+                    CanManage = canManage
+                };
             }).ToList();
 
         var availableSubjects = new List<string> { "General" };
@@ -103,9 +124,40 @@ public class CalendarController(
             }
         }
 
-        // Static Philippine national holidays only; no hardcoded dump classes or fake exams.
+        // Load persisted class schedule entries (and their per-date exceptions) from KokuDb.
         var schedule = new List<CalendarClassSession>();
         var exceptions = new List<ScheduleException>();
+        if (calendarService is not null)
+        {
+            var visibleCalendars = await calendarService.GetVisibleEntriesAsync(userId);
+            foreach (var entry in visibleCalendars)
+            {
+                if (!CalendarScheduleCodec.IsScheduleEntry(entry))
+                {
+                    continue;
+                }
+
+                var authorName = entry.User is not null
+                    ? $"{entry.User.FirstName} {entry.User.LastName}".Trim()
+                    : string.Empty;
+                var canManage = shell.IsAdmin
+                    || (shell.IsOfficer &&
+                        string.Equals(entry.UserId, userId, StringComparison.Ordinal));
+                var authorRole = string.Equals(entry.UserId, userId, StringComparison.Ordinal)
+                    ? shell.Role.ToString()
+                    : "Admin";
+
+                var (session, entryExceptions) = CalendarScheduleCodec.ToClassSession(
+                    entry,
+                    authorName,
+                    authorRole,
+                    canManage);
+
+                schedule.Add(session);
+                exceptions.AddRange(entryExceptions);
+            }
+        }
+
         var events = CalendarSeedStore.GetSpecialEvents();
         var isEmptyPreview = false;
 

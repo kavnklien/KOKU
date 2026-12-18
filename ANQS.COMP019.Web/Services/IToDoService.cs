@@ -1,3 +1,4 @@
+using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Models.Entities;
 
 namespace ANQS.COMP019.Web.Services;
@@ -8,6 +9,19 @@ public interface IToDoService
         string userId);
 
     Task<ToDo?> GetMyTaskAsync(
+        int toDoId,
+        string userId);
+
+    Task<ToDo> CreatePersonalAsync(
+        PersonalTaskInputModel model,
+        string userId);
+
+    Task<ToDo?> UpdatePersonalAsync(
+        int toDoId,
+        PersonalTaskInputModel model,
+        string userId);
+
+    Task<bool> DeletePersonalAsync(
         int toDoId,
         string userId);
 

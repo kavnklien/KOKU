@@ -115,6 +115,7 @@
         if (!root) { return; }
 
         var CAN_MANAGE = !!cfg.canManage;
+        var SECTION_NAME = (cfg.sectionName && String(cfg.sectionName).trim()) || 'this section';
         var ME = {
             id: (cfg.me && cfg.me.id) || '',
             name: (cfg.me && cfg.me.name) || '',
@@ -376,7 +377,7 @@
             if (kind === 'nodata') {
                 wrap.appendChild(el('h2', 'ann-empty-title', 'No announcements yet'));
                 wrap.appendChild(el('p', 'ann-empty-text', CAN_MANAGE
-                    ? 'Post the first bulletin for BSCS 2-5 so everyone stays in the loop on deadlines and schedule changes.'
+                    ? 'Post the first bulletin for ' + SECTION_NAME + ' so everyone stays in the loop on deadlines and schedule changes.'
                     : 'Your officers have not posted anything yet. Check back soon for deadlines and schedule updates.'));
                 if (CAN_MANAGE) {
                     var post = el('button', 'ann-btn ann-btn-primary');

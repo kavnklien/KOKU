@@ -1,5 +1,6 @@
 using ANQS.COMP019.Web.Models.Entities;
 using ANQS.COMP019.Web.Models.Enums;
+using ANQS.COMP019.Web.Services;
 
 namespace ANQS.COMP019.Web.Models;
 
@@ -48,11 +49,14 @@ public record ToDoResponse(
     string Title,
     string? CourseCode,
     DateTime? Deadline,
-    string Status)
+    string Status,
+    string Scope = "Class",
+    string? Notes = null)
 {
     public static ToDoResponse FromEntity(ToDo task)
     {
         var deadline = task.Calendar?.Deadline;
+        var isPersonal = !task.CalendarID.HasValue || CalendarScheduleCodec.IsPersonalTask(task.Calendar);
 
         return new ToDoResponse(
             task.ToDoID,
@@ -66,7 +70,9 @@ public record ToDoResponse(
                     deadline.Value,
                     DateTimeKind.Utc)
                 : null,
-            task.Status.ToString());
+            task.Status.ToString(),
+            isPersonal ? "Personal" : "Class",
+            task.Calendar?.Body);
     }
 }
 

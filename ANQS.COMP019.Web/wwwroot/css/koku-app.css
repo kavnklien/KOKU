@@ -121,6 +121,10 @@ h1, h2, h3, p {
     border: 2px solid var(--white);
 }
 
+    .bell-dot[hidden] {
+        display: none;
+    }
+
 .notif-wrap {
     position: relative;
 }
@@ -154,6 +158,12 @@ h1, h2, h3, p {
     color: var(--teal-deep);
 }
 
+.notif-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .notif-count {
     display: inline-flex;
     align-items: center;
@@ -167,6 +177,33 @@ h1, h2, h3, p {
     font-size: .7rem;
     font-weight: 800;
 }
+
+    .notif-count[hidden] {
+        display: none;
+    }
+
+.notif-mark-read {
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--teal);
+    cursor: pointer;
+}
+
+    .notif-mark-read:hover,
+    .notif-mark-read:focus-visible {
+        background: var(--mint);
+        color: var(--teal-deep);
+        outline: none;
+    }
+
+    .notif-mark-read[hidden] {
+        display: none;
+    }
 
 .notif-list {
     list-style: none;
@@ -187,6 +224,10 @@ h1, h2, h3, p {
     text-decoration: none;
     color: var(--ink);
     transition: background .15s;
+}
+
+.notif-item--unread {
+    background: #F0FDFA;
 }
 
     .notif-item:hover,
@@ -1296,6 +1337,11 @@ body.nav-collapsed .content {
 .due--week {
     background: #E0F2FE;
     color: #075985
+}
+
+.due--missing {
+    background: #FEF2F2;
+    color: #B91C1C
 }
 
 .done-pill {

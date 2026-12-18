@@ -19,6 +19,7 @@ public class CalendarService(
     {
         return dbContext.Calendars
             .AsNoTracking()
+            .Include(c => c.User)
 
             // Require an approved and active account.
             .Where(c => dbContext.Users.Any(u =>
@@ -26,15 +27,20 @@ public class CalendarService(
                 u.IsApproved &&
                 u.AccountStatus == "ACTIVE"))
 
-            // Exclude archived entries.
-            .Where(c => !c.IsArchived)
+            // Exclude archived entries and private personal-task backing rows.
+            .Where(c => !c.IsArchived && c.Link != CalendarScheduleCodec.PersonalTaskLink)
 
-            // Include general events and enrolled subjects.
+            // Include general events, enrolled subjects, and all section entries for Admins/Officers.
             .Where(c =>
                 c.CourseCode == null ||
                 dbContext.StudentSubjects.Any(ss =>
                     ss.UserId == userId &&
-                    ss.CourseCode == c.CourseCode));
+                    ss.CourseCode == c.CourseCode) ||
+                (from ur in dbContext.UserRoles
+                 join r in dbContext.Roles on ur.RoleId equals r.Id
+                 where ur.UserId == userId &&
+                       (r.Name == Roles.Admin || r.Name == Roles.Officer)
+                 select ur.UserId).Any());
     }
 
     // Retrieve all visible calendar entries.
@@ -185,11 +191,13 @@ public class CalendarService(
                 "The end time cannot precede the start time.");
         }
 
-        // Normalize the optional course code.
+        // Normalize the optional course code ("General" maps to null / section-wide).
+        var trimmedCourse = model.CourseCode?.Trim();
         var courseCode =
-            string.IsNullOrWhiteSpace(model.CourseCode)
+            string.IsNullOrWhiteSpace(trimmedCourse) ||
+            string.Equals(trimmedCourse, "General", StringComparison.OrdinalIgnoreCase)
                 ? null
-                : model.CourseCode.Trim();
+                : trimmedCourse.ToUpperInvariant();
 
         // Validate and retrieve the stored course code.
         if (courseCode is not null)
@@ -306,11 +314,12 @@ public class CalendarService(
         // Verify management permissions.
         var actingIsAdmin = await EnsureCanManageCalendarAsync(userId);
 
-        // Retrieve the existing, non-archived calendar entry.
+        // Retrieve the existing, non-archived section calendar entry.
         var calendar = await dbContext.Calendars
             .FirstOrDefaultAsync(c =>
                 c.CalendarID == calendarId &&
-                !c.IsArchived);
+                !c.IsArchived &&
+                c.Link != CalendarScheduleCodec.PersonalTaskLink);
 
         // The record does not exist or is archived.
         if (calendar is null)
@@ -342,10 +351,11 @@ public class CalendarService(
         // Verify management permissions.
         var actingIsAdmin = await EnsureCanManageCalendarAsync(userId);
 
-        // Retrieve the existing calendar record.
+        // Retrieve the existing section calendar record.
         var calendar = await dbContext.Calendars
             .FirstOrDefaultAsync(c =>
-                c.CalendarID == calendarId);
+                c.CalendarID == calendarId &&
+                c.Link != CalendarScheduleCodec.PersonalTaskLink);
 
         // The record does not exist.
         if (calendar is null)

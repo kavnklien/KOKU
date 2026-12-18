@@ -6,7 +6,9 @@ public sealed record ShellNotificationItem(
     string Title,
     string Subtitle,
     string Url,
-    string Tone = "teal");
+    string Tone = "teal",
+    string EventKey = "",
+    bool IsUnread = true);
 
 /// <summary>Everything the shared shell (_Layout) needs about the signed-in user. Mock data until Identity is wired.</summary>
 public sealed class UserShell
@@ -17,6 +19,7 @@ public sealed class UserShell
     public UserRole Role { get; init; } = UserRole.Student;
     public int PendingApprovals { get; init; }
     public int AnnouncementBadge { get; init; }
+    public int UnreadNotificationCount { get; init; }
     public IReadOnlyList<ShellNotificationItem> Notifications { get; init; } = Array.Empty<ShellNotificationItem>();
 
     public string RoleLabel => Role switch
@@ -125,6 +128,7 @@ public sealed class DashboardViewModel
     public int PinnedCount => Announcements.Count(a => a.IsPinned);
     public int UrgentCount => Announcements.Count(a => a.IsUrgent);
     public int PendingTaskCount => Deadlines.Count(d => !d.IsDone && !d.IsMissing);
+    public int MissingTaskCount => Deadlines.Count(d => !d.IsDone && d.IsMissing);
     public int DoneTaskCount => Deadlines.Count(d => d.IsDone);
 
     private static readonly IReadOnlyList<string> MockSubjects =

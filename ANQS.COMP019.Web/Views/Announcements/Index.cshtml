@@ -151,6 +151,7 @@
             mode: 'board',
             rootId: 'annPage',
             canManage: @(Model.CanManage ? "true" : "false"),
+            sectionName: @Json.Serialize(sectionName),
             me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
             items: @Json.Serialize(seed)
         });
