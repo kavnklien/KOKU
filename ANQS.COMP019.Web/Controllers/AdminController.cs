@@ -137,6 +137,141 @@ public sealed class AdminController(IAdminService adminService) : Controller
         return RedirectToAction("Index", "Roster");
     }
 
+    // POST: /Admin/RemoveMember
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveMember(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.RemoveMemberAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Member removed from this section.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
+    // POST: /Admin/ApproveStudentNumberChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveStudentNumberChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.ApproveStudentNumberChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true, studentNumber = result.UpdatedStudentNumber })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = $"Student Number updated to {result.UpdatedStudentNumber}.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
+    // POST: /Admin/RejectStudentNumberChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectStudentNumberChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.RejectStudentNumberChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Student Number change request rejected.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
+    // POST: /Admin/ApprovePasswordChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApprovePasswordChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.ApprovePasswordChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Password change approved and applied.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
+    // POST: /Admin/RejectPasswordChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectPasswordChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.RejectPasswordChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Password change request rejected.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
     private bool WantsJson() =>
         string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
         Request.Headers.Accept.Any(a =>

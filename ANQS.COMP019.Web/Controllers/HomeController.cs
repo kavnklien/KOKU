@@ -12,7 +12,6 @@ namespace ANQS.COMP019.Web.Controllers;
 public class HomeController(
     IUserShellService userShellService,
     IToDoService tasks,
-    TimeProvider timeProvider,
     IAnnouncementService announcementService) : Controller
 {
     private UserShell _shell = new();
@@ -86,18 +85,24 @@ public class HomeController(
             }).ToList();
 
         var live = await announcementService.GetDashboardDataAsync(userId, _shell.Role);
-        // Schedule and Next Up still use the Calendar preview. Task counts derive from the user's deadlines.
-        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KokuTime.ManilaZone);
+        // Keep Dashboard schedule clean and free of hardcoded dump classes.
         var model = new DashboardViewModel
         {
             Shell = _shell,
             CurrentUserId = userId,
-            NextUp = CalendarSeedStore.GetNextUp(now),
+            NextUp = new NextUpItem
+            {
+                Label = "PLANNER & TASKS",
+                Title = "No classes scheduled yet",
+                When = "View your deadlines and tasks in Calendar & Tasks",
+                Room = string.Empty,
+                DetailsUrl = "/Calendar"
+            },
             SubjectFilters = live.SubjectFilters,
             ModalSubjects = live.ModalSubjects,
             Announcements = live.ActiveAnnouncements.ToList(),
             Deadlines = items,
-            Schedule = CalendarSeedStore.GetDashboardSchedule(now),
+            Schedule = Array.Empty<ScheduleItem>(),
             EnrollmentStatus = live.EnrollmentStatus,
             EnrolledSubjects = live.EnrolledSubjects,
             EnrolledSubjectCount = live.EnrolledSubjects.Count,

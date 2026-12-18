@@ -31,5 +31,14 @@ namespace ANQS.COMP019.Web.Models.Entities
 
         [MaxLength(50)]
         public string? OfficerPosition { get; set; }
+
+        [MaxLength(32)]
+        public string? PendingStudentNumber { get; set; }
+
+        public DateTimeOffset? PendingStudentNumberRequestedAt { get; set; }
+
+        public string? PendingPasswordHash { get; set; }
+
+        public DateTimeOffset? PendingPasswordRequestedAt { get; set; }
     }
 }

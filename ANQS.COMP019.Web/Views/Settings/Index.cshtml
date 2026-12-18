@@ -11,23 +11,12 @@
 
 <link rel="stylesheet" href="~/css/koku-manage.css" asp-append-version="true" />
 
-<div class="km-page">
-    <section class="km-head" aria-labelledby="settingsHeading">
+<div class="page km-page">
+    <section class="km-head km-head--slim" aria-labelledby="settingsHeading">
         <div>
             <span class="km-eyebrow">Account &amp; Preferences</span>
             <h1 id="settingsHeading">Account &amp; Enrollment Settings</h1>
-            <p>Manage your customizable username, security credentials, and enrolled courses so your announcements, calendar, and tasks stay filtered to your classes.</p>
-        </div>
-        <div class="km-head-actions">
-            @if (Model.IsAdmin)
-            {
-                <a class="km-btn km-btn--outline" asp-controller="Subjects" asp-action="Index">
-                    Manage Course Catalog
-                </a>
-            }
-            <a class="km-btn km-btn--outline" asp-controller="Account" asp-action="ChangePassword">
-                Change Password
-            </a>
+            <p>Review your verified Student Number, manage security credentials, and keep your enrolled courses up to date.</p>
         </div>
     </section>
 
@@ -41,76 +30,88 @@
     }
 
     <div class="km-grid km-grid--settings">
-        @* ---------- Left Column: Profile, Security & Admin Catalog Card ---------- *@
-        <div class="km-stack">
-            <section class="km-card" aria-labelledby="profileHeading">
-                <div class="km-card-head">
-                    <div>
-                        <h2 id="profileHeading">Profile &amp; Security</h2>
-                        <p class="km-sub">Your Student ID stays fixed for login and verification; your display username can be customized.</p>
-                    </div>
-                    <span class="km-badge km-badge--teal">@Model.RoleLabel</span>
+        @* ---------- Left Column: Profile & Security ---------- *@
+        <section class="km-card km-card--stretch" aria-labelledby="profileHeading">
+            <div class="km-card-head">
+                <div>
+                    <h2 id="profileHeading">Profile &amp; Security</h2>
+                    <p class="km-sub">Your Student Number is used for login and verification. Changes require Class President approval before updating your account.</p>
                 </div>
+                <span class="km-badge km-badge--teal">@Model.RoleLabel</span>
+            </div>
 
-                <div class="km-meta-grid">
-                    <div>
-                        <span class="km-meta-label">Full Name</span>
-                        <span class="km-meta-val">@Model.FullName</span>
-                    </div>
-                    <div>
-                        <span class="km-meta-label">Student ID</span>
-                        <span class="km-meta-val">@Model.StudentID</span>
-                    </div>
-                    <div>
-                        <span class="km-meta-label">Account Status</span>
-                        <span class="km-meta-val">@Model.AccountStatus</span>
-                    </div>
+            <div class="km-meta-grid">
+                <div class="km-meta-item">
+                    <span class="km-meta-label">Full Name</span>
+                    <span class="km-meta-val">@Model.FullName</span>
                 </div>
+                <div class="km-meta-item">
+                    <span class="km-meta-label">Student Number</span>
+                    <span class="km-meta-val km-meta-val--mono">@Model.StudentID</span>
+                </div>
+                <div class="km-meta-item">
+                    <span class="km-meta-label">Account Status</span>
+                    <span class="km-status-pill">@Model.AccountStatus</span>
+                </div>
+            </div>
 
-                <form asp-action="UpdateUsername" method="post" class="km-form" novalidate>
-                    <div asp-validation-summary="ModelOnly" class="km-val-summary" role="alert"></div>
-
-                    <div class="km-field">
-                        <div class="km-label-row">
-                            <label class="km-label" asp-for="UsernameForm.UserName"></label>
-                        </div>
-                        <input class="km-input"
-                               asp-for="UsernameForm.UserName"
-                               autocomplete="username"
-                               maxlength="50"
-                               aria-describedby="usernameError" />
-                        <span asp-validation-for="UsernameForm.UserName" id="usernameError" class="km-error" aria-live="polite"></span>
-                    </div>
-
-                    <div class="km-actions">
-                        <button type="submit" class="km-btn km-btn--primary">Save Username</button>
-                        <a class="km-btn km-btn--outline" asp-controller="Account" asp-action="ChangePassword">
-                            Change Password
-                        </a>
-                    </div>
-                </form>
-            </section>
-
-            @if (Model.IsAdmin)
+            @if (!string.IsNullOrWhiteSpace(Model.PendingStudentNumber))
             {
-                <section class="km-card" aria-labelledby="adminCatalogHeading">
-                    <div class="km-card-head">
-                        <div>
-                            <h2 id="adminCatalogHeading">Admin Course Catalog</h2>
-                            <p class="km-sub">Create, rename, or remove courses so KOKU adapts to any section, year level, or program.</p>
-                        </div>
-                        <span class="km-badge km-badge--teal">@Model.TotalCoursesCount Courses</span>
+                <div class="km-pending-box" role="status">
+                    <div class="km-pending-info">
+                        <span class="km-badge km-badge--amber">Pending approval: @Model.PendingStudentNumber</span>
+                        <p class="km-sub">Awaiting Class President review before updating your login Student Number.</p>
                     </div>
-
-                    <a class="km-btn km-btn--primary" asp-controller="Subjects" asp-action="Index">
-                        Open Course Catalog
-                    </a>
-                </section>
+                    <form asp-action="CancelStudentNumberChange" method="post" class="km-pending-cancel">
+                        <button type="submit" class="km-btn km-btn--outline km-btn--sm">Cancel Request</button>
+                    </form>
+                </div>
             }
-        </div>
+
+            @if (Model.HasPendingPasswordChange)
+            {
+                <div class="km-pending-box" role="status">
+                    <div class="km-pending-info">
+                        <span class="km-badge km-badge--amber">Password change pending approval</span>
+                        <p class="km-sub">Submitted @(Model.PendingPasswordRequestedAtDisplay ?? "recently"). Your current password remains active until approved.</p>
+                    </div>
+                    <form asp-controller="Account" asp-action="CancelPasswordChangeRequest" method="post" class="km-pending-cancel">
+                        <input type="hidden" name="returnTo" value="Settings" />
+                        <button type="submit" class="km-btn km-btn--outline km-btn--sm">Cancel Request</button>
+                    </form>
+                </div>
+            }
+
+            <form asp-action="RequestStudentNumberChange" method="post" class="km-form" novalidate>
+                <div asp-validation-summary="ModelOnly" class="km-val-summary" role="alert"></div>
+
+                <div class="km-field">
+                    <div class="km-label-row">
+                        <label class="km-label" asp-for="StudentNumberForm.RequestedStudentNumber">Request Student Number Change</label>
+                    </div>
+                    <input class="km-input"
+                           asp-for="StudentNumberForm.RequestedStudentNumber"
+                           placeholder="e.g. 0000-00000-MN-0"
+                           autocomplete="off"
+                           maxlength="15"
+                           autocapitalize="characters"
+                           spellcheck="false"
+                           aria-describedby="snChangeHint snChangeError" />
+                    <span class="km-sub" id="snChangeHint">Changes require Class President approval before updating your login.</span>
+                    <span asp-validation-for="StudentNumberForm.RequestedStudentNumber" id="snChangeError" class="km-error" aria-live="polite"></span>
+                </div>
+
+                <div class="km-actions">
+                    <button type="submit" class="km-btn km-btn--primary">Submit Request</button>
+                    <a class="km-btn km-btn--outline" asp-controller="Account" asp-action="ChangePassword">
+                        Change Password
+                    </a>
+                </div>
+            </form>
+        </section>
 
         @* ---------- Right Column: Enrolled Courses ---------- *@
-        <section class="km-card" aria-labelledby="coursesHeading">
+        <section class="km-card km-card--stretch km-card--courses" aria-labelledby="coursesHeading">
             <div class="km-card-head">
                 <div>
                     <h2 id="coursesHeading">My Enrolled Courses</h2>
@@ -123,7 +124,7 @@
 
             @if (!hasCourses)
             {
-                <div class="km-empty">
+                <div class="km-empty km-empty--centered">
                     <h3>No courses added yet</h3>
                     <p>
                         @(Model.IsAdmin
@@ -197,6 +198,24 @@
             }
         </section>
     </div>
+
+    @if (Model.IsAdmin)
+    {
+        <section class="km-card km-card--catalog" id="adminCatalogSection" aria-labelledby="adminCatalogHeading">
+            <div class="km-catalog-info">
+                <div class="km-catalog-title-row">
+                    <h2 id="adminCatalogHeading">Admin Course Catalog</h2>
+                    <span class="km-badge km-badge--teal">@Model.TotalCoursesCount Courses</span>
+                </div>
+                <p class="km-sub">Create, rename, or remove courses so KOKU adapts to any section, year level, or program.</p>
+            </div>
+            <div class="km-catalog-action">
+                <a class="km-btn km-btn--primary" asp-controller="Subjects" asp-action="Index">
+                    Open Course Catalog
+                </a>
+            </div>
+        </section>
+    }
 </div>
 
 @section Scripts {

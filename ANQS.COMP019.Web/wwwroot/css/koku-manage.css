@@ -1,10 +1,20 @@
 /* ============ KOKU Settings & Course Catalog (Teal & Mist) ============ */
 .km-page {
-    display: grid;
-    gap: 20px;
-    max-width: 1120px;
+    width: 100%;
+    max-width: 1480px;
     margin: 0 auto;
+    padding: 16px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    box-sizing: border-box;
 }
+
+    .km-page *,
+    .km-page *::before,
+    .km-page *::after {
+        box-sizing: border-box;
+    }
 
 .km-head {
     display: flex;
@@ -47,6 +57,21 @@
     line-height: 1.5;
 }
 
+.km-head--slim {
+    padding: 20px 24px;
+}
+
+.km-btn--header {
+    background: rgba(255, 255, 255, .14);
+    border-color: rgba(204, 251, 241, .45);
+    color: var(--white);
+}
+
+    .km-btn--header:hover:not(:disabled) {
+        background: rgba(255, 255, 255, .24);
+        border-color: var(--mint);
+    }
+
 .km-head-actions {
     display: flex;
     flex-wrap: wrap;
@@ -87,14 +112,60 @@
 
 @media (min-width: 920px) {
     .km-grid--settings {
-        grid-template-columns: 1fr 1.25fr;
-        align-items: start;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
     }
 
     .km-grid--catalog {
         grid-template-columns: 360px 1fr;
         align-items: start;
     }
+}
+
+.km-card--stretch {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.km-card--courses .km-empty--centered {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 190px;
+}
+
+.km-card--catalog {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+}
+
+.km-catalog-info {
+    min-width: 0;
+    flex: 1 1 320px;
+}
+
+.km-catalog-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+    .km-catalog-title-row h2 {
+        font-size: 1.0625rem;
+        font-weight: 700;
+        line-height: 1.3;
+        color: var(--ink);
+    }
+
+.km-catalog-action {
+    flex: 0 0 auto;
 }
 
 .km-stack {
@@ -136,30 +207,66 @@
 /* Profile summary rows */
 .km-meta-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    padding: 14px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) auto;
+    align-items: start;
+    gap: 12px 16px;
+    padding: 14px 16px;
     border-radius: 14px;
     background: var(--canvas);
     border: 1px solid var(--line);
     margin-bottom: 18px;
 }
 
+.km-meta-item {
+    min-width: 0;
+}
+
 .km-meta-label {
     display: block;
-    font-size: .72rem;
+    font-size: .7rem;
     font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    margin-bottom: 3px;
+    margin-bottom: 4px;
 }
 
 .km-meta-val {
-    font-size: .9rem;
+    display: block;
+    font-size: .88rem;
     font-weight: 700;
     color: var(--ink);
     word-break: break-word;
+}
+
+.km-meta-val--mono {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.km-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--mint);
+    color: var(--teal-deep);
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+@media (max-width: 560px) {
+    .km-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .km-catalog-action,
+    .km-catalog-action .km-btn {
+        width: 100%;
+    }
 }
 
 /* Badges */
@@ -187,6 +294,34 @@
 .km-badge--amber {
     background: var(--amber-bg);
     color: var(--amber);
+}
+
+.km-pending-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    background: var(--amber-bg);
+    border: 1px solid #FDE08A;
+}
+
+.km-pending-info {
+    min-width: 0;
+    flex: 1 1 220px;
+}
+
+    .km-pending-info .km-sub {
+        margin-top: 5px;
+        color: var(--amber);
+    }
+
+.km-pending-cancel {
+    flex: 0 0 auto;
+    margin: 0;
 }
 
 /* Forms */

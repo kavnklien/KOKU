@@ -26,4 +26,19 @@ public class ChangePasswordViewModel
     /// True when the user was redirected here after an Admin temporary password reset.
     /// </summary>
     public bool IsForcedReset { get; set; }
+
+    /// <summary>
+    /// True for non-Admin voluntary password changes, which queue for Class President approval.
+    /// </summary>
+    public bool RequiresAdminApproval { get; set; }
+
+    /// <summary>
+    /// True when a hashed password change request is currently awaiting Class President approval.
+    /// </summary>
+    public bool HasPendingPasswordRequest { get; set; }
+
+    /// <summary>
+    /// Manila-formatted timestamp of the pending password change request (never contains a password or hash).
+    /// </summary>
+    public string? PendingPasswordRequestedAtDisplay { get; set; }
 }

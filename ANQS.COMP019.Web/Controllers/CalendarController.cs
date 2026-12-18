@@ -14,7 +14,8 @@ namespace ANQS.COMP019.Web.Controllers;
 public class CalendarController(
     IUserShellService userShellService,
     IToDoService toDoService,
-    TimeProvider timeProvider) : Controller
+    TimeProvider timeProvider,
+    ISubjectService? subjectService = null) : Controller
 {
     private UserShell? _shell;
 
@@ -88,9 +89,23 @@ public class CalendarController(
                 Notes = t.Calendar?.Body ?? string.Empty
             }).ToList();
 
-        // The recurring timetable, exceptions and holidays still use the Calendar preview.
-        var schedule = CalendarSeedStore.GetWeeklySchedule();
-        var exceptions = CalendarSeedStore.GetScheduleExceptions(manilaNow);
+        var availableSubjects = new List<string> { "General" };
+        if (subjectService is not null)
+        {
+            var catalog = await subjectService.GetCatalogAsync();
+            foreach (var subject in catalog.Subjects)
+            {
+                if (!string.IsNullOrWhiteSpace(subject.CourseCode) &&
+                    !availableSubjects.Contains(subject.CourseCode, StringComparer.OrdinalIgnoreCase))
+                {
+                    availableSubjects.Add(subject.CourseCode);
+                }
+            }
+        }
+
+        // Static Philippine national holidays only; no hardcoded dump classes or fake exams.
+        var schedule = new List<CalendarClassSession>();
+        var exceptions = new List<ScheduleException>();
         var events = CalendarSeedStore.GetSpecialEvents();
         var isEmptyPreview = false;
 
@@ -115,6 +130,7 @@ public class CalendarController(
             ReferenceNow = manilaNow,
             OpenCreateOnLoad = openCreateOnLoad,
             IsEmptyPreview = isEmptyPreview,
+            AvailableSubjects = availableSubjects,
             Schedule = schedule,
             Exceptions = exceptions,
             Events = events,

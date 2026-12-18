@@ -14,7 +14,8 @@ public class AccountService(
     ApplicationDbContext dbContext,
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    RoleManager<IdentityRole> roleManager) : IAccountService
+    RoleManager<IdentityRole> roleManager,
+    TimeProvider timeProvider) : IAccountService
 {
     public async Task<LoginResult> LoginAsync(LoginViewModel model)
     {
@@ -40,6 +41,14 @@ public class AccountService(
         if (!checkResult.Succeeded)
         {
             return new LoginResult(LoginOutcome.InvalidCredentials);
+        }
+
+        if (string.Equals(
+                user.AccountStatus,
+                "REMOVED",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return new LoginResult(LoginOutcome.Removed);
         }
 
         if (!user.IsApproved ||
@@ -221,31 +230,108 @@ public class AccountService(
                 Errors: [message]);
         }
 
-        var changeResult = await userManager.ChangePasswordAsync(
-            user,
-            model.CurrentPassword,
-            model.NewPassword);
+        var isAdmin = await userManager.IsInRoleAsync(user, Roles.Admin);
+        var applyImmediately = user.MustChangePassword || isAdmin;
 
-        if (!changeResult.Succeeded)
+        if (applyImmediately)
         {
-            return new ChangePasswordResult(
-                Succeeded: false,
-                Errors: changeResult.Errors.Select(e => e.Description).ToList());
-        }
+            var changeResult = await userManager.ChangePasswordAsync(
+                user,
+                model.CurrentPassword,
+                model.NewPassword);
 
-        if (user.MustChangePassword)
-        {
-            user.MustChangePassword = false;
-            var updateResult = await userManager.UpdateAsync(user);
-            if (!updateResult.Succeeded)
+            if (!changeResult.Succeeded)
             {
                 return new ChangePasswordResult(
                     Succeeded: false,
-                    Errors: updateResult.Errors.Select(e => e.Description).ToList());
+                    Errors: changeResult.Errors.Select(e => e.Description).ToList());
+            }
+
+            var needsFlagClear = user.MustChangePassword ||
+                                 !string.IsNullOrWhiteSpace(user.PendingPasswordHash) ||
+                                 user.PendingPasswordRequestedAt.HasValue;
+
+            if (needsFlagClear)
+            {
+                user.MustChangePassword = false;
+                user.PendingPasswordHash = null;
+                user.PendingPasswordRequestedAt = null;
+                var updateResult = await userManager.UpdateAsync(user);
+                if (!updateResult.Succeeded)
+                {
+                    return new ChangePasswordResult(
+                        Succeeded: false,
+                        Errors: updateResult.Errors.Select(e => e.Description).ToList());
+                }
+            }
+
+            await signInManager.RefreshSignInAsync(user);
+
+            return new ChangePasswordResult(Succeeded: true, QueuedForApproval: false);
+        }
+
+        // Non-Admin voluntary password change: verify current password and policy, then queue Identity hash for Admin approval.
+        var currentValid = await userManager.CheckPasswordAsync(user, model.CurrentPassword);
+        if (!currentValid)
+        {
+            return new ChangePasswordResult(
+                Succeeded: false,
+                ErrorField: nameof(model.CurrentPassword),
+                Errors: ["Incorrect current password."]);
+        }
+
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(userManager, user, model.NewPassword);
+            if (!validation.Succeeded)
+            {
+                return new ChangePasswordResult(
+                    Succeeded: false,
+                    ErrorField: nameof(model.NewPassword),
+                    Errors: validation.Errors.Select(e => e.Description).ToList());
             }
         }
 
-        await signInManager.RefreshSignInAsync(user);
+        // Store ONLY the ASP.NET Core Identity password hash — never plaintext.
+        user.PendingPasswordHash = userManager.PasswordHasher.HashPassword(user, model.NewPassword);
+        user.PendingPasswordRequestedAt = timeProvider.GetUtcNow();
+
+        var queueResult = await userManager.UpdateAsync(user);
+        if (!queueResult.Succeeded)
+        {
+            return new ChangePasswordResult(
+                Succeeded: false,
+                Errors: queueResult.Errors.Select(e => e.Description).ToList());
+        }
+
+        return new ChangePasswordResult(Succeeded: true, QueuedForApproval: true);
+    }
+
+    public async Task<ChangePasswordResult> CancelPasswordChangeRequestAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return new ChangePasswordResult(
+                Succeeded: false,
+                Errors: ["User account could not be found."]);
+        }
+
+        if (string.IsNullOrWhiteSpace(user.PendingPasswordHash) && !user.PendingPasswordRequestedAt.HasValue)
+        {
+            return new ChangePasswordResult(Succeeded: true);
+        }
+
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new ChangePasswordResult(
+                Succeeded: false,
+                Errors: updateResult.Errors.Select(e => e.Description).ToList());
+        }
 
         return new ChangePasswordResult(Succeeded: true);
     }

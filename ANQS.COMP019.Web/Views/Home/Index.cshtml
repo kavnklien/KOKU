@@ -74,8 +74,8 @@
         <aside class="focus-card" aria-label="Upcoming class">
             <p class="focus-label"><span class="focus-dot" aria-hidden="true"></span>@Model.NextUp.Label</p>
             <h2>@Model.NextUp.Title</h2>
-            <p class="focus-meta">@Model.NextUp.When · @Model.NextUp.Room</p>
-            <a class="focus-link" href="@Model.NextUp.DetailsUrl">Open Details
+            <p class="focus-meta">@(string.IsNullOrWhiteSpace(Model.NextUp.Room) ? Model.NextUp.When : $"{Model.NextUp.When} · {Model.NextUp.Room}")</p>
+            <a class="focus-link" href="@Model.NextUp.DetailsUrl">@(string.IsNullOrWhiteSpace(Model.NextUp.Room) ? "Open Calendar & Tasks" : "Open Details")
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </a>
         </aside>
@@ -117,7 +117,7 @@
                 <div class="kpi-body">
                     <p class="kpi-label"><span class="dot dot--red" aria-hidden="true"></span>Pending Approvals</p>
                     <p class="kpi-value">@shell.PendingApprovals Pending Approvals</p>
-                    <p class="kpi-sub">New @sectionName account requests</p>
+                    <p class="kpi-sub">Account &amp; change requests</p>
                     <span class="kpi-cue">Review
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </span>
@@ -296,7 +296,7 @@
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
                         </div>
                         <h3 class="empty-title">No classes scheduled today</h3>
-                        <p class="empty-text">Open <a class="link-more" href="/Calendar">View Calendar</a> to check your full weekly @sectionName timetable.</p>
+                        <p class="empty-text">Open <a class="link-more" href="/Calendar">Calendar &amp; Tasks</a> to check upcoming deadlines and tasks.</p>
                     </div>
                 }
             </section>
