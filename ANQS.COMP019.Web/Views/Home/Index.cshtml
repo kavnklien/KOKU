@@ -212,8 +212,14 @@
                                         <span class="deadline-title">@d.Title</span>
                                         <span class="deadline-tags">
                                             <span class="course-pill">@d.CourseCode</span>
-                                            <span class="due due--@d.Tone">@d.DueLabel</span>
-                                            <span class="done-pill">Completed</span>
+                                            @if (d.IsDone)
+                                            {
+                                                <span class="done-pill">Completed</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="due due--@d.Tone">@d.DueLabel</span>
+                                            }
                                         </span>
                                         @* Exact date/time only, so the line never repeats the pill text. *@
                                         @if (!string.IsNullOrWhiteSpace(d.DueDetail))
