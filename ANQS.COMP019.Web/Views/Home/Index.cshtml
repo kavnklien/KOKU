@@ -258,15 +258,30 @@
                     <ul class="schedule">
                         @foreach (var s in Model.Schedule)
                         {
-                            <li class="slot">
+                            <li class="slot@(s.IsCancelled ? " slot--cancelled" : "")">
                                 <div class="slot-time">@s.TimeSlot</div>
                                 <div class="slot-body">
                                     <div class="slot-top">
                                         <span class="course-pill">@s.CourseCode</span>
-                                        <span class="modality modality--@s.Modality.ToLowerInvariant()">@s.Modality</span>
+                                        @if (s.IsCancelled)
+                                        {
+                                            <span class="modality modality--cancelled">Cancelled</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="modality modality--@s.Modality.ToLowerInvariant()">@s.Modality</span>
+                                            @if (s.IsModified)
+                                            {
+                                                <span class="modality modality--rescheduled">Rescheduled</span>
+                                            }
+                                        }
                                     </div>
                                     <div class="slot-title">@s.Title</div>
                                     <div class="slot-meta">@s.Room · @s.Instructor</div>
+                                    @if (!string.IsNullOrWhiteSpace(s.StatusNote))
+                                    {
+                                        <div class="slot-note">@s.StatusNote</div>
+                                    }
                                 </div>
                             </li>
                         }

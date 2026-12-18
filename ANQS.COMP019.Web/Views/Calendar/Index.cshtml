@@ -1,0 +1,561 @@
+@model ANQS.COMP019.Web.Models.CalendarViewModel
+@using ANQS.COMP019.Web.Models
+@{
+    var scheduleSeed = Model.Schedule.Select(s => new
+    {
+        id = s.Id,
+        courseCode = s.CourseCode,
+        courseTitle = s.CourseTitle,
+        dayKey = s.DayKey,
+        dayLabel = s.DayLabel,
+        startTime = s.StartTime,
+        endTime = s.EndTime,
+        recurrence = s.Recurrence,
+        startDate = s.StartDate,
+        endDate = s.EndDate,
+        isAllDay = s.IsAllDay,
+        location = s.Location,
+        modality = s.Modality,
+        instructor = s.Instructor,
+        author = s.AuthorName,
+        role = s.AuthorRole,
+        notes = s.Notes
+    }).ToList();
+
+    var exceptionSeed = Model.Exceptions.Select(ex => new
+    {
+        id = ex.Id,
+        scheduleEntryId = ex.ScheduleEntryId,
+        originalDate = ex.OriginalDate,
+        status = ex.Status,
+        newDate = ex.NewDate,
+        newStartTime = ex.NewStartTime,
+        newEndTime = ex.NewEndTime,
+        newModality = ex.NewModality,
+        newLocation = ex.NewLocation,
+        newInstructor = ex.NewInstructor,
+        newNotes = ex.NewNotes,
+        reason = ex.Reason,
+        updatedBy = ex.UpdatedByUserName,
+        updatedAt = ex.UpdatedAt
+    }).ToList();
+
+    var eventSeed = Model.Events.Select(e => new
+    {
+        id = e.Id,
+        title = e.Title,
+        kind = e.Kind,
+        startDate = e.StartDate,
+        endDate = e.EndDate,
+        isAllDay = e.IsAllDay,
+        isNoClass = e.IsNoClass,
+        courseCode = e.CourseCode,
+        notes = e.Notes
+    }).ToList();
+
+    var taskSeed = Model.Tasks.Select(t => new
+    {
+        id = t.Id,
+        title = t.Title,
+        courseCode = t.CourseCode,
+        scope = t.Scope,
+        dueAt = t.DueAt,
+        endDate = t.EndDate,
+        isAllDay = t.IsAllDay,
+        urgent = t.IsUrgent,
+        completed = t.IsCompleted,
+        notes = t.Notes,
+        author = t.AuthorName,
+        role = t.AuthorRole
+    }).ToList();
+}
+
+<div class="page cal-page" id="calPage" data-can-manage-class="@(Model.CanManageClassItems ? "true" : "false")">
+
+    <!-- Clean page header (no duplicate stat pills) -->
+    <header class="cal-header">
+        <div class="cal-header-text">
+            <h1 class="cal-title" id="calHeading" tabindex="-1">Calendar &amp; Tasks</h1>
+            <p class="cal-subtitle">BSCS 2-5 weekly schedule, deadlines, and your personal to-do planner.</p>
+        </div>
+        <button type="button" class="cal-btn cal-btn-primary" id="calAddBtn" data-cal-action="add">
+            <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14" /></svg></span>
+            <span>Add</span>
+        </button>
+    </header>
+
+    <!-- 2-Column Planner: ~70% Calendar Surface + ~30% Docked To-Do Rail -->
+    <div class="cal-planner">
+        <section class="cal-main" aria-label="Section calendar">
+            <!-- Single-row white toolbar card -->
+            <div class="cal-toolbar">
+                <div class="cal-toolbar-left">
+                    <button type="button" class="cal-btn-outline" id="calTodayBtn" data-cal-nav="today">Today</button>
+                    <div class="cal-nav-arrows" role="group" aria-label="Navigate calendar">
+                        <button type="button" class="cal-arrow-btn" id="calPrevBtn" data-cal-nav="prev" aria-label="Previous period">
+                            <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6" /></svg></span>
+                        </button>
+                        <button type="button" class="cal-arrow-btn" id="calNextBtn" data-cal-nav="next" aria-label="Next period">
+                            <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9 18l6-6-6-6" /></svg></span>
+                        </button>
+                    </div>
+                    <h2 class="cal-range-title" id="calRangeTitle" aria-live="polite">December 2026</h2>
+                </div>
+
+                <div class="cal-toolbar-right">
+                    <!-- Compact Filter button + Popover -->
+                    <div class="cal-filter-wrap">
+                        <button type="button" class="cal-btn-outline cal-filter-trigger" id="calFilterBtn" aria-expanded="false" aria-controls="calFilterPopover">
+                            <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 6h16M7 12h10M10 18h4" /></svg></span>
+                            <span>Filter</span>
+                            <span class="cal-filter-badge" id="calFilterBadge" hidden>0</span>
+                        </button>
+
+                        <div class="cal-popover" id="calFilterPopover" role="dialog" aria-label="Filter calendar items" hidden>
+                            <div class="cal-pop-head">
+                                <span class="cal-pop-title">Filter Calendar</span>
+                                <button type="button" class="cal-pop-reset" id="calFilterResetBtn">Reset</button>
+                            </div>
+
+                            <div class="cal-pop-group">
+                                <label for="calFilterSubject" class="cal-pop-label">Subject</label>
+                                <select id="calFilterSubject" class="cal-input cal-input-sm">
+                                    <option value="All">All Subjects</option>
+                                    @foreach (var s in CalendarViewModel.Subjects)
+                                    {
+                                        <option value="@s">@s</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="cal-pop-group">
+                                <span class="cal-pop-label">Class Modality</span>
+                                <div class="cal-mod-pills" role="group" aria-label="Filter class modality">
+                                    <button type="button" class="cal-pill-btn is-active" data-cal-mod="All" aria-pressed="true">All</button>
+                                    <button type="button" class="cal-pill-btn" data-cal-mod="F2F" aria-pressed="false">F2F</button>
+                                    <button type="button" class="cal-pill-btn" data-cal-mod="Online" aria-pressed="false">Online</button>
+                                    <button type="button" class="cal-pill-btn" data-cal-mod="Async" aria-pressed="false" title="Asynchronous">Async</button>
+                                </div>
+                            </div>
+
+                            <div class="cal-pop-group cal-pop-checks">
+                                <span class="cal-pop-label">Layers</span>
+                                <label class="cal-pop-check">
+                                    <input type="checkbox" id="calToggleClasses" checked />
+                                    <span class="cal-swatch cal-swatch-f2f" aria-hidden="true"></span>
+                                    <span>Show Classes</span>
+                                </label>
+                                <label class="cal-pop-check">
+                                    <input type="checkbox" id="calToggleDeadlines" checked />
+                                    <span class="cal-swatch cal-swatch-deadline" aria-hidden="true"></span>
+                                    <span>Show Deadlines &amp; Exams</span>
+                                </label>
+                                <label class="cal-pop-check">
+                                    <input type="checkbox" id="calTogglePersonal" checked />
+                                    <span class="cal-swatch cal-swatch-personal" aria-hidden="true"></span>
+                                    <span>Show Personal Tasks</span>
+                                </label>
+                                <label class="cal-pop-check">
+                                    <input type="checkbox" id="calToggleHolidays" checked />
+                                    <span class="cal-swatch cal-swatch-holiday" aria-hidden="true"></span>
+                                    <span>Show Holidays</span>
+                                </label>
+                                <label class="cal-pop-check">
+                                    <input type="checkbox" id="calToggleCancelled" />
+                                    <span class="cal-swatch cal-swatch-cancelled" aria-hidden="true"></span>
+                                    <span>Show cancelled classes</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Segmented View Toggle: Month | Week | Agenda -->
+                    <div class="cal-view-switch" role="group" aria-label="Calendar view">
+                        <button type="button" class="cal-switch-btn is-active" data-cal-view="month" aria-pressed="true">Month</button>
+                        <button type="button" class="cal-switch-btn" data-cal-view="week" aria-pressed="false">Week</button>
+                        <button type="button" class="cal-switch-btn" data-cal-view="agenda" aria-pressed="false">Agenda</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- White Calendar Grid / Time-Grid / Agenda Surface -->
+            <div class="cal-surface" id="calSurface">
+                <div id="calGridHost"></div>
+            </div>
+
+            <!-- Compact single-line color legend (Unified Teal & Neutral) -->
+            <div class="cal-legend" aria-label="Color coding legend">
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-f2f" aria-hidden="true"></span>F2F</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-online" aria-hidden="true"></span>Online</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-async" aria-hidden="true"></span>Async</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-deadline" aria-hidden="true"></span>Deadline</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-exam" aria-hidden="true"></span>Exam</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-holiday" aria-hidden="true"></span>Holiday</span>
+                <span class="cal-legend-item"><span class="cal-swatch cal-swatch-personal" aria-hidden="true"></span>Personal</span>
+                <span class="cal-legend-item"><span class="cal-legend-ico" aria-hidden="true">&#x21BB;</span>Updated</span>
+            </div>
+        </section>
+
+        <!-- Right ~30% Column: Docked To-Do List Rail -->
+        <aside class="cal-rail" aria-labelledby="calRailHeading">
+            <div class="cal-rail-head">
+                <h2 class="cal-rail-title" id="calRailHeading">To-Do List</h2>
+                <p class="cal-rail-summary" id="calRailSummary" aria-live="polite">0 pending · 0 missing · 0 done</p>
+            </div>
+
+            <div class="cal-rail-controls" id="calRailControls">
+                <div class="cal-search">
+                    <span class="cal-ico cal-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></span>
+                    <label for="calTaskSearch" class="cal-sr">Search tasks</label>
+                    <input type="search" id="calTaskSearch" class="cal-search-input" placeholder="Search tasks..." autocomplete="off" />
+                </div>
+
+                <!-- Segmented Status Tabs: Pending | Missing | Done -->
+                <div class="cal-rail-tabs" role="tablist" aria-label="Task status filter">
+                    <button type="button" class="cal-tab-btn is-active" role="tab" data-cal-tab="pending" aria-selected="true">
+                        <span>Pending</span>
+                        <span class="cal-tab-count" id="calTabPendingCount">0</span>
+                    </button>
+                    <button type="button" class="cal-tab-btn" role="tab" data-cal-tab="missing" aria-selected="false">
+                        <span>Missing</span>
+                        <span class="cal-tab-count cal-tab-count-missing" id="calTabMissingCount">0</span>
+                    </button>
+                    <button type="button" class="cal-tab-btn" role="tab" data-cal-tab="done" aria-selected="false">
+                        <span>Done</span>
+                        <span class="cal-tab-count" id="calTabDoneCount">0</span>
+                    </button>
+                </div>
+
+                <!-- Compact Scope Toggle: All | Class | Personal -->
+                <div class="cal-scope-row" role="group" aria-label="Filter tasks by scope">
+                    <button type="button" class="cal-scope-pill is-active" data-cal-scope="all" aria-pressed="true">All</button>
+                    <button type="button" class="cal-scope-pill" data-cal-scope="Class" aria-pressed="false">Class</button>
+                    <button type="button" class="cal-scope-pill" data-cal-scope="Personal" aria-pressed="false">Personal</button>
+                </div>
+            </div>
+
+            <ul class="cal-task-list" id="calTaskList" aria-label="To-do tasks"></ul>
+            <div class="cal-rail-empty" id="calTaskEmpty" hidden></div>
+
+            <p class="cal-disclaimer">Ticking an item only tracks your own progress. It doesn't submit your work.</p>
+        </aside>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="cal-toasts" id="calToasts" role="status" aria-live="polite"></div>
+
+<!-- Event Detail Popover Modal -->
+<div class="cal-overlay" id="calDetailOverlay" hidden>
+    <div class="cal-modal cal-modal-detail" role="dialog" aria-modal="true" aria-labelledby="calDetailTitle">
+        <div class="cal-modal-head">
+            <div class="cal-detail-badges" id="calDetailBadges"></div>
+            <button type="button" class="cal-icon-btn" data-cal-close aria-label="Close details">
+                <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+            </button>
+        </div>
+        <div class="cal-modal-body cal-detail-body">
+            <h2 class="cal-detail-title" id="calDetailTitle"></h2>
+            <div class="cal-detail-meta" id="calDetailMeta"></div>
+            <p class="cal-detail-notes" id="calDetailNotes" hidden></p>
+        </div>
+        <div class="cal-modal-foot cal-detail-foot" id="calDetailFoot"></div>
+    </div>
+</div>
+
+<!-- Day Overflow Popover Modal (+X more / day inspection) -->
+<div class="cal-overlay" id="calDayOverlay" hidden>
+    <div class="cal-modal cal-modal-day" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle">
+        <div class="cal-modal-head">
+            <div>
+                <h2 class="cal-modal-title" id="calDayModalTitle"></h2>
+                <p class="cal-day-modal-sub" id="calDayModalSub"></p>
+            </div>
+            <button type="button" class="cal-icon-btn" data-cal-close aria-label="Close day list">
+                <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+            </button>
+        </div>
+        <div class="cal-modal-body">
+            <div class="cal-day-modal-list" id="calDayModalList"></div>
+        </div>
+        <div class="cal-modal-foot">
+            <button type="button" class="cal-btn cal-btn-ghost" data-cal-close>Close</button>
+            <button type="button" class="cal-btn cal-btn-primary" id="calDayModalAddBtn">
+                <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14" /></svg></span>
+                <span>Add on this day</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Edit Modal (Zero-scroll, role-aware, structured time inputs) -->
+<div class="cal-overlay" id="calFormOverlay" hidden>
+    <div class="cal-modal" role="dialog" aria-modal="true" aria-labelledby="calFormTitle">
+        <form id="calForm" method="post" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="calFieldId" value="0" />
+            <input type="hidden" name="OriginalDate" id="calFieldOriginalDate" value="" />
+
+            <div class="cal-modal-head">
+                <h2 class="cal-modal-title" id="calFormTitle">Add Task</h2>
+                <button type="button" class="cal-icon-btn" data-cal-close aria-label="Close dialog">
+                    <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+                </button>
+            </div>
+
+            <div class="cal-modal-body">
+                @if (Model.CanManageClassItems)
+                {
+                    <fieldset class="cal-field cal-fieldset" id="calTypeFieldset">
+                        <legend class="cal-label">Item Type</legend>
+                        <div class="cal-segment">
+                            <label class="cal-segment-opt">
+                                <input type="radio" name="ItemType" value="Personal" checked />
+                                <span>Personal Task</span>
+                            </label>
+                            <label class="cal-segment-opt">
+                                <input type="radio" name="ItemType" value="Class" />
+                                <span>Class Deadline</span>
+                            </label>
+                            <label class="cal-segment-opt">
+                                <input type="radio" name="ItemType" value="Schedule" />
+                                <span>Schedule Entry</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="cal-field cal-fieldset" id="calEditScopeWrap" hidden>
+                        <legend class="cal-label">Apply changes to</legend>
+                        <div class="cal-segment">
+                            <label class="cal-segment-opt">
+                                <input type="radio" name="EditScope" value="Single" checked />
+                                <span id="calScopeSingleLabel">This session only</span>
+                            </label>
+                            <label class="cal-segment-opt" id="calScopeAllOpt">
+                                <input type="radio" name="EditScope" value="All" />
+                                <span>All weekly sessions</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                }
+                else
+                {
+                    <input type="hidden" name="ItemType" id="calFieldItemTypeHidden" value="Personal" />
+                    <div class="cal-student-type-note">
+                        <span class="cal-scope-badge cal-scope-personal">Personal Task</span>
+                        <span>Visible only in your personal calendar &amp; to-do rail.</span>
+                    </div>
+                }
+
+                <div class="cal-field">
+                    <label for="calFieldTitle" class="cal-label" id="calTitleLabel">Title <span class="cal-req" aria-hidden="true">*</span></label>
+                    <input type="text" id="calFieldTitle" name="Title" class="cal-input" maxlength="120" required aria-required="true" aria-describedby="calTitleErr calTitleCount" autocomplete="off" />
+                    <div class="cal-field-meta">
+                        <span class="cal-error" id="calTitleErr" role="alert"></span>
+                        <span class="cal-counter" id="calTitleCount">0 / 120</span>
+                    </div>
+                </div>
+
+                <div class="cal-form-row-2">
+                    <div class="cal-field">
+                        <label for="calFieldCourse" class="cal-label">Subject</label>
+                        <select id="calFieldCourse" name="CourseCode" class="cal-input">
+                            @foreach (var s in CalendarViewModel.Subjects)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Task due date field -->
+                    <div class="cal-field" id="calDueGroup">
+                        <label for="calFieldDueAt" class="cal-label">Due Date &amp; Time <span class="cal-req" aria-hidden="true">*</span></label>
+                        <input type="datetime-local" id="calFieldDueAt" name="DueAt" class="cal-input cal-datetime" aria-describedby="calDueErr" />
+                        <div class="cal-quick-chips" role="group" aria-label="Quick due date presets">
+                            <button type="button" class="cal-quick-chip" data-cal-preset="tonight" title="Tonight at 11:59 PM">Tonight</button>
+                            <button type="button" class="cal-quick-chip" data-cal-preset="tomorrow" title="Tomorrow at 11:59 PM">Tomorrow</button>
+                            <button type="button" class="cal-quick-chip" data-cal-preset="nextweek" title="Next week at 11:59 PM">Next Week</button>
+                        </div>
+                        <span class="cal-error" id="calDueErr" role="alert"></span>
+                    </div>
+
+                    <!-- Schedule Recurrence & Day/Date field (shown only when ItemType == Schedule) -->
+                    <div class="cal-field" id="calSchedWhenGroup" hidden>
+                        <label for="calFieldRecurrence" class="cal-label">Recurrence</label>
+                        <select id="calFieldRecurrence" name="Recurrence" class="cal-input">
+                            <option value="Weekly">Weekly (Recurring)</option>
+                            <option value="OneTime">One-time Session</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Optional Urgent toggle for Class Deadlines -->
+                <div class="cal-inline-checks" id="calTaskFlags">
+                    <label class="cal-inline-check" id="calUrgentWrap" hidden>
+                        <input type="checkbox" id="calFieldUrgent" name="IsUrgent" value="true" />
+                        <span>Mark as Urgent / Exam deadline</span>
+                    </label>
+                </div>
+
+                <!-- Structured Schedule-only fields -->
+                <div class="cal-sched-fields" id="calScheduleFields" hidden>
+                    <div class="cal-form-row-3">
+                        <div class="cal-field" id="calDaySelectWrap">
+                            <label for="calFieldDay" class="cal-label">Day of Week</label>
+                            <select id="calFieldDay" name="DayKey" class="cal-input">
+                                @foreach (var d in CalendarViewModel.WeekDays)
+                                {
+                                    <option value="@d.Key">@d.FullLabel</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="cal-field" id="calOneTimeDateWrap" hidden>
+                            <label for="calFieldStartDate" class="cal-label">Date <span class="cal-req" aria-hidden="true">*</span></label>
+                            <input type="date" id="calFieldStartDate" name="StartDate" class="cal-input" aria-describedby="calDateErr" />
+                            <span class="cal-error" id="calDateErr" role="alert"></span>
+                        </div>
+                        <div class="cal-field">
+                            <label for="calFieldStartTime" class="cal-label">Start <span class="cal-req" aria-hidden="true">*</span></label>
+                            <input type="time" id="calFieldStartTime" name="StartTime" class="cal-input" value="13:30" aria-describedby="calTimeErr" />
+                        </div>
+                        <div class="cal-field">
+                            <label for="calFieldEndTime" class="cal-label">End <span class="cal-req" aria-hidden="true">*</span></label>
+                            <input type="time" id="calFieldEndTime" name="EndTime" class="cal-input" value="15:30" aria-describedby="calTimeErr" />
+                        </div>
+                    </div>
+                    <span class="cal-error cal-time-err" id="calTimeErr" role="alert"></span>
+
+                    <div class="cal-form-row-mod">
+                        <fieldset class="cal-field cal-fieldset">
+                            <legend class="cal-label">Modality</legend>
+                            <div class="cal-segment cal-segment-3">
+                                <label class="cal-segment-opt">
+                                    <input type="radio" name="Modality" value="F2F" checked />
+                                    <span>F2F</span>
+                                </label>
+                                <label class="cal-segment-opt">
+                                    <input type="radio" name="Modality" value="Online" />
+                                    <span>Online</span>
+                                </label>
+                                <label class="cal-segment-opt" title="Asynchronous">
+                                    <input type="radio" name="Modality" value="Async" />
+                                    <span>Async</span>
+                                </label>
+                            </div>
+                        </fieldset>
+                        <div class="cal-field">
+                            <label for="calFieldInstructor" class="cal-label">Instructor <span class="cal-opt">(optional)</span></label>
+                            <input type="text" id="calFieldInstructor" name="Instructor" class="cal-input" maxlength="80" placeholder="e.g. Prof. Y. Esparrago" autocomplete="off" />
+                        </div>
+                    </div>
+
+                    <div class="cal-field">
+                        <label for="calFieldLocation" class="cal-label" id="calLocationLabel">Room / Location <span class="cal-req" aria-hidden="true">*</span></label>
+                        <input type="text" id="calFieldLocation" name="Location" class="cal-input" maxlength="80" placeholder="e.g. Room E414" aria-describedby="calLocErr" autocomplete="off" />
+                        <span class="cal-error" id="calLocErr" role="alert"></span>
+                    </div>
+
+                    <div class="cal-field" id="calReasonWrap" hidden>
+                        <label for="calFieldReason" class="cal-label">Reason <span class="cal-opt">(optional)</span></label>
+                        <input type="text" id="calFieldReason" name="Reason" class="cal-input" maxlength="120" placeholder="e.g. Weather suspension, makeup class, advisory" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="cal-field cal-field-last">
+                    <label for="calFieldNotes" class="cal-label">Notes <span class="cal-opt">(optional)</span></label>
+                    <textarea id="calFieldNotes" name="Notes" class="cal-input cal-textarea" rows="2" maxlength="500" placeholder="Optional details, room reminders, or submission notes..." aria-describedby="calNotesErr calNotesCount"></textarea>
+                    <div class="cal-field-meta">
+                        <span class="cal-error" id="calNotesErr" role="alert"></span>
+                        <span class="cal-counter" id="calNotesCount">0 / 500</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cal-modal-foot">
+                <button type="button" class="cal-btn cal-btn-ghost" data-cal-close>Cancel</button>
+                <button type="submit" class="cal-btn cal-btn-primary" id="calFormSubmit">Add Task</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 2-Choice Cancel / Remove Recurring Class Modal -->
+<div class="cal-overlay" id="calCancelOverlay" hidden>
+    <div class="cal-modal cal-modal-cancel" role="dialog" aria-modal="true" aria-labelledby="calCancelTitle">
+        <div class="cal-modal-head">
+            <div>
+                <h2 class="cal-modal-title" id="calCancelTitle">Cancel or remove class?</h2>
+                <p class="cal-day-modal-sub" id="calCancelSub"></p>
+            </div>
+            <button type="button" class="cal-icon-btn" data-cal-close aria-label="Close dialog">
+                <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M18 6L6 18M6 6l12 12" /></svg></span>
+            </button>
+        </div>
+        <div class="cal-modal-body">
+            <div class="cal-cancel-choices" role="radiogroup" aria-label="Cancellation scope">
+                <label class="cal-choice-card is-checked" id="calCancelSingleCard">
+                    <input type="radio" name="CancelScope" value="Single" checked />
+                    <span class="cal-choice-body">
+                        <strong class="cal-choice-title" id="calCancelSingleTitle">This session only</strong>
+                        <span class="cal-choice-desc">Marks only this date as No Class. Past and future weeks stay intact.</span>
+                    </span>
+                </label>
+
+                <div class="cal-cancel-reason-wrap" id="calCancelReasonWrap">
+                    <label for="calCancelReason" class="cal-label">Reason <span class="cal-opt">(optional)</span></label>
+                    <input type="text" id="calCancelReason" class="cal-input" maxlength="120" placeholder="e.g., Suspended due to weather" autocomplete="off" />
+                </div>
+
+                <label class="cal-choice-card" id="calCancelAllCard">
+                    <input type="radio" name="CancelScope" value="All" />
+                    <span class="cal-choice-body">
+                        <strong class="cal-choice-title">All weekly sessions</strong>
+                        <span class="cal-choice-desc">Permanently deletes this recurring class across the entire calendar.</span>
+                    </span>
+                </label>
+            </div>
+        </div>
+        <div class="cal-modal-foot">
+            <button type="button" class="cal-btn cal-btn-ghost" data-cal-close id="calCancelKeepBtn">Keep Class</button>
+            <button type="button" class="cal-btn cal-btn-primary" id="calCancelConfirmBtn">Cancel This Session</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="cal-overlay" id="calDeleteOverlay" hidden>
+    <div class="cal-modal cal-modal-narrow" role="alertdialog" aria-modal="true" aria-labelledby="calDeleteTitle" aria-describedby="calDeleteText">
+        <div class="cal-modal-body cal-delete-body">
+            <span class="cal-delete-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>
+            </span>
+            <h2 class="cal-modal-title" id="calDeleteTitle">Delete this task?</h2>
+            <p class="cal-delete-text" id="calDeleteText">
+                You are about to delete <strong class="cal-delete-name" id="calDeleteName"></strong>. This action cannot be undone.
+            </p>
+        </div>
+        <div class="cal-modal-foot cal-modal-foot-center">
+            <button type="button" class="cal-btn cal-btn-ghost" data-cal-close id="calDeleteCancel">Cancel</button>
+            <button type="button" class="cal-btn cal-btn-danger" id="calDeleteConfirm">Delete</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/calendar.js" asp-append-version="true"></script>
+    <script>
+        window.KokuCalendar.init({
+            rootId: 'calPage',
+            canManageClass: @(Model.CanManageClassItems ? "true" : "false"),
+            me: { name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
+            todayDayKey: @Json.Serialize(Model.TodayDayKey),
+            todayIsoDate: @Json.Serialize(Model.TodayIsoDate),
+            referenceNowIso: @Json.Serialize(Model.ReferenceNow),
+            openCreateOnLoad: @(Model.OpenCreateOnLoad ? "true" : "false"),
+            isEmptyPreview: @(Model.IsEmptyPreview ? "true" : "false"),
+            schedule: @Json.Serialize(scheduleSeed),
+            exceptions: @Json.Serialize(exceptionSeed),
+            events: @Json.Serialize(eventSeed),
+            tasks: @Json.Serialize(taskSeed)
+        });
+    </script>
+}
