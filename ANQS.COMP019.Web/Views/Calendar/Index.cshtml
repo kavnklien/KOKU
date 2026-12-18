@@ -56,6 +56,8 @@
     var taskSeed = Model.Tasks.Select(t => new
     {
         id = t.Id,
+        toDoId = t.Id,
+        missing = t.IsMissing,
         title = t.Title,
         courseCode = t.CourseCode,
         scope = t.Scope,
@@ -76,7 +78,7 @@
     <header class="cal-header">
         <div class="cal-header-text">
             <h1 class="cal-title" id="calHeading" tabindex="-1">Calendar &amp; Tasks</h1>
-            <p class="cal-subtitle">BSCS 2-5 weekly schedule, deadlines, and your personal to-do planner.</p>
+            <p class="cal-subtitle">Your assigned tasks sync with the dashboard. The timetable and items added here are previews.</p>
         </div>
         <button type="button" class="cal-btn cal-btn-primary" id="calAddBtn" data-cal-action="add">
             <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14" /></svg></span>
@@ -545,6 +547,8 @@
     <script>
         window.KokuCalendar.init({
             rootId: 'calPage',
+            tokenUrl: @Json.Serialize(Url.Content("~/api/calendar/antiforgery")),
+            tasksUrl: @Json.Serialize(Url.Content("~/api/todos/")),
             canManageClass: @(Model.CanManageClassItems ? "true" : "false"),
             me: { name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
             todayDayKey: @Json.Serialize(Model.TodayDayKey),

@@ -784,14 +784,14 @@ public static class CalendarSeedStore
             .Take(3)
             .Select(t =>
             {
-                var (label, tone) = FormatDueBadge(t.DueAt, anchor);
+                var (label, tone) = FormatDueBadge(t.DueAt!.Value, anchor);
                 return new DeadlineItem
                 {
                     Id = t.Id,
                     Title = t.Title,
                     CourseCode = t.CourseCode,
                     DueLabel = label,
-                    DueDetail = t.DueAt.ToString("ddd, MMM d · h:mm tt", CultureInfo.InvariantCulture),
+                    DueDetail = t.DueAt!.Value.ToString("ddd, MMM d · h:mm tt", CultureInfo.InvariantCulture),
                     Tone = tone,
                     IsDone = t.IsCompleted
                 };

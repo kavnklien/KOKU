@@ -165,15 +165,17 @@
     }
 
     function fmtDueDetail(iso) {
+        if (!iso) { return 'No deadline'; }
         var d = new Date(iso);
         if (isNaN(d.getTime())) { return ''; }
         return dueDayFmt.format(d) + ' \u00B7 ' + timeManilaFmt.format(d);
     }
 
     function computeCountdown(dueIso, nowDate, todayYmd) {
+        if (!dueIso) { return { label: '', tone: 'week' }; }
         var due = new Date(dueIso);
         if (isNaN(due.getTime())) { return { label: '', tone: 'week' }; }
-        if (due.getTime() < nowDate.getTime()) { return { label: 'Overdue', tone: 'overdue' }; }
+        if (due.getTime() <= nowDate.getTime()) { return { label: 'Overdue', tone: 'overdue' }; }
         var diff = diffYmdDays(isoToYmd(dueIso), todayYmd);
         if (diff <= 0) { return { label: 'Due Today', tone: 'soon' }; }
         if (diff === 1) { return { label: 'Due Tomorrow', tone: 'soon' }; }
@@ -262,6 +264,8 @@
         }
 
         function canManageTask(task) {
+            // The preview editor cannot change a persisted task or its shared deadline.
+            if (task && task.toDoId != null) { return false; }
             if (!task) { return false; }
             if (task.scope === 'Personal') { return isOwner(task); }
             if (ME.role === 'Admin') { return true; }
@@ -452,11 +456,11 @@
             return m + 1;
         }
 
-        function toast(msg) {
+        function toast(msg, failed) {
             if (!elToasts) { return; }
             clear(elToasts);
             var t = el('div', 'cal-toast');
-            t.appendChild(ico('check'));
+            if (!failed) { t.appendChild(ico('check')); }
             t.appendChild(el('span', null, msg));
             elToasts.appendChild(t);
             if (toastTimer) { clearTimeout(toastTimer); }
@@ -746,6 +750,7 @@
                 if (t.scope === 'Personal' && !state.showPersonal) { return; }
                 if (!subjectMatches(t.courseCode)) { return; }
 
+                if (!t.dueAt) { return; }
                 var taskYmd = isoToYmd(t.dueAt);
                 if (taskYmd !== ymd) { return; }
 
@@ -1288,13 +1293,48 @@
         }
 
         // ---- Docked Right-Side To-Do List Rail ----
+        function isMissing(task, now) {
+            return !task.completed && (task.missing || (task.dueAt && Date.parse(task.dueAt) <= now.getTime()));
+        }
+
+        async function setCompletion(task, completed) {
+            if (task.saving) { return; }
+            // A locally added preview can share a numeric ID with an unrelated database row.
+            // Only the server-provided ToDo ID identifies a task that can be persisted.
+            var persisted = task.toDoId != null;
+            task.saving = true;
+            try {
+                if (persisted) {
+                    renderRail();
+                    var token = await fetch(cfg.tokenUrl, { cache: 'no-store', redirect: 'error' });
+                    if (!token.ok) { throw new Error(); }
+                    var security = await token.json();
+                    var action = completed ? 'complete' : 'reopen';
+                    var response = await fetch(cfg.tasksUrl + task.toDoId + '/' + action, {
+                        method: 'POST',
+                        headers: { [security.headerName]: security.requestToken },
+                        redirect: 'error'
+                    });
+                    if (response.status !== 204) { throw new Error(); }
+                }
+                task.completed = completed;
+                task.missing = false;
+                toast(persisted ? (completed ? 'Marked complete.' : 'Reopened.') : 'Preview updated for this page only.');
+            } catch {
+                toast('Could not confirm the change. Refresh to check your task status.', true);
+            } finally {
+                task.saving = false;
+                renderAll();
+            }
+        }
+
         function renderRail() {
             var nowDate = currentNow();
             var pendingN = 0, missingN = 0, doneN = 0;
 
             tasks.forEach(function (t) {
                 if (t.completed) { doneN++; }
-                else if (new Date(t.dueAt).getTime() < nowDate.getTime()) { missingN++; }
+                else if (isMissing(t, nowDate)) { missingN++; }
                 else { pendingN++; }
             });
 
@@ -1333,7 +1373,7 @@
 
             var q = state.railSearch.trim().toLowerCase();
             var filtered = tasks.filter(function (t) {
-                var isOverdue = !t.completed && new Date(t.dueAt).getTime() < nowDate.getTime();
+                var isOverdue = !t.completed && isMissing(t, nowDate);
                 if (state.railTab === 'pending' && (t.completed || isOverdue)) { return false; }
                 if (state.railTab === 'missing' && !isOverdue) { return false; }
                 if (state.railTab === 'done' && !t.completed) { return false; }
@@ -1344,7 +1384,8 @@
                 }
                 return true;
             }).sort(function (a, b) {
-                return new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+                if (!a.dueAt || !b.dueAt) { return Number(!!b.dueAt) - Number(!!a.dueAt); }
+                return Date.parse(a.dueAt) - Date.parse(b.dueAt);
             });
 
             if (filtered.length === 0) {
@@ -1391,6 +1432,7 @@
                 cb.type = 'checkbox';
                 cb.className = 'cal-check';
                 cb.checked = !!t.completed;
+                cb.disabled = !!t.saving;
                 cb.setAttribute('data-cal-toggle', String(t.id));
                 cb.setAttribute('aria-label', (t.completed ? 'Reopen ' : 'Mark complete: ') + t.title);
                 checkWrap.appendChild(cb);
@@ -1403,7 +1445,7 @@
                 var titleBtn = el('button', 'cal-task-title-btn', t.title);
                 titleBtn.type = 'button';
                 titleBtn.setAttribute('data-cal-jump-task', String(t.id));
-                titleBtn.title = 'Jump calendar to ' + fmtDueDetail(t.dueAt);
+                titleBtn.title = t.dueAt ? 'Jump calendar to ' + fmtDueDetail(t.dueAt) : 'View task';
                 body.appendChild(titleBtn);
 
                 var pills = el('div', 'cal-task-pills');
@@ -1682,6 +1724,7 @@
                 }
             } else if (entryType === 'task') {
                 var t = findTask(id);
+                if (t && t.saving) { return; }
                 if (!t) { return; }
                 badges.appendChild(el('span', 'cal-tag', t.courseCode));
                 badges.appendChild(el('span', 'cal-scope-badge ' + (t.scope === 'Class' ? 'cal-scope-class' : 'cal-scope-personal'), t.scope));
@@ -1691,17 +1734,15 @@
                     if (cd.label) { badges.appendChild(el('span', 'cal-due cal-due-' + cd.tone, cd.label)); }
                 }
                 titleEl.textContent = t.title;
-                addDetailMetaRow(metaEl, 'clock', 'Due ' + fmtDueDetail(t.dueAt));
+                addDetailMetaRow(metaEl, 'clock', (t.dueAt ? 'Due ' : '') + fmtDueDetail(t.dueAt));
                 if (t.author) { addDetailMetaRow(metaEl, 'user', t.author + ' (' + t.role + ')'); }
                 if (t.notes) { notesEl.textContent = t.notes; notesEl.hidden = false; }
 
                 var doneBtn = el('button', 'cal-btn cal-btn-primary', t.completed ? 'Reopen Task' : 'Mark Done');
                 doneBtn.type = 'button';
                 doneBtn.addEventListener('click', function () {
-                    t.completed = !t.completed;
-                    renderAll();
                     closeOverlay();
-                    toast(t.completed ? 'Marked complete.' : 'Reopened.');
+                    setCompletion(t, !t.completed);
                 });
                 footEl.appendChild(doneBtn);
 
@@ -1787,6 +1828,7 @@
 
         function jumpToTask(taskId) {
             var t = findTask(taskId);
+            if (t && !t.dueAt) { openDetail('task', t.id); return; }
             if (!t) { return; }
             var ymd = isoToYmd(t.dueAt);
             if (!ymd) { return; }
@@ -2228,7 +2270,7 @@
                         role: ME.role,
                         notes: notes
                     });
-                    toast('Schedule entry added.');
+                    toast('Preview only. This entry will disappear on refresh.');
                 }
             } else {
                 var dueIso = new Date(fDueAt.value.trim()).toISOString();
@@ -2259,7 +2301,7 @@
                         author: ME.name,
                         role: ME.role
                     });
-                    toast(scope === 'Class' ? 'Class deadline added.' : 'Personal task added.');
+                    toast('Preview only. This item will disappear on refresh.');
                 }
             }
 
@@ -2459,9 +2501,7 @@
             var id = parseInt(t.getAttribute('data-cal-toggle') || '0', 10);
             var item = findTask(id);
             if (!item) { return; }
-            item.completed = !!t.checked;
-            renderAll();
-            toast(item.completed ? 'Marked complete.' : 'Reopened.');
+            setCompletion(item, t.checked);
         });
 
         if (elTaskSearch) {
