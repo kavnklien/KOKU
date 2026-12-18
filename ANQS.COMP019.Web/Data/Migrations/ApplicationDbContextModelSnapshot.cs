@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217021500_AddMustChangePassword";
+    public override string LastMigrationId => "20261218131859_AddPendingPasswordChange";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -147,6 +147,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PasswordHash")
                     .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("PendingPasswordHash")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTimeOffset?>("PendingPasswordRequestedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PendingStudentNumber")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<DateTimeOffset?>("PendingStudentNumberRequestedAt")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("PhoneNumber")
                     .HasColumnType("nvarchar(max)");

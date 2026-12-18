@@ -90,10 +90,55 @@
 
         @if (!minimal)
         {
-            <button type="button" class="icon-btn bell" aria-label="Notifications, unread">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-                <span class="bell-dot" aria-hidden="true"></span>
-            </button>
+            var notifCount = shell.Notifications.Count;
+            var notifAria = notifCount > 0
+                ? $"Notifications, {notifCount} {(notifCount == 1 ? "item" : "items")}"
+                : "Notifications, no new items";
+            <div class="notif-wrap" id="notifWrap">
+                <button type="button"
+                        class="icon-btn bell"
+                        id="notifBtn"
+                        aria-label="@notifAria"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                        aria-controls="notifPopover">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+                    @if (notifCount > 0)
+                    {
+                        <span class="bell-dot" aria-hidden="true"></span>
+                    }
+                </button>
+                <div class="notif-popover" id="notifPopover" role="region" aria-label="Notifications" hidden>
+                    <div class="notif-head">
+                        <span class="notif-title">Notifications</span>
+                        @if (notifCount > 0)
+                        {
+                            <span class="notif-count">@notifCount</span>
+                        }
+                    </div>
+                    @if (notifCount == 0)
+                    {
+                        <p class="notif-empty">You're all caught up! No new notifications.</p>
+                    }
+                    else
+                    {
+                        <ul class="notif-list">
+                            @foreach (var n in shell.Notifications)
+                            {
+                                <li>
+                                    <a class="notif-item" href="@n.Url">
+                                        <span class="notif-dot notif-dot--@n.Tone" aria-hidden="true"></span>
+                                        <span class="notif-body">
+                                            <span class="notif-item-title">@n.Title</span>
+                                            <span class="notif-item-sub">@n.Subtitle</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
         }
         else
         {
@@ -164,8 +209,8 @@
                 </a>
 
                 @* POST form: the Form Tag Helper emits the anti-forgery token for method="post" automatically. *@
-                <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form">
-                    <button type="submit" class="nav-item nav-item--button">
+                <form asp-controller="Account" asp-action="Logout" method="post" class="sidebar-logout-form" data-logout-confirm="true">
+                    <button type="submit" class="nav-item nav-item--button" id="sidebarLogoutBtn">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
                         <span>Log Out</span>
                     </button>
@@ -177,6 +222,23 @@
     <main class="content" id="main">
         @RenderBody()
     </main>
+
+    @if (!minimal)
+    {
+        <div class="koku-logout-overlay" id="kokuLogoutOverlay" hidden>
+            <div class="koku-logout-modal" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle" aria-describedby="logoutModalDesc">
+                <div class="koku-logout-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+                </div>
+                <h2 class="koku-logout-title" id="logoutModalTitle">Log out of KOKU?</h2>
+                <p class="koku-logout-desc" id="logoutModalDesc">You'll need to sign in again to access KOKU.</p>
+                <div class="koku-logout-actions">
+                    <button type="button" class="koku-logout-btn koku-logout-cancel" id="logoutCancelBtn">Cancel</button>
+                    <button type="button" class="koku-logout-btn koku-logout-confirm" id="logoutConfirmBtn">Log Out</button>
+                </div>
+            </div>
+        </div>
+    }
 
     <script>
             (() => {
@@ -208,6 +270,80 @@
                 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { body.classList.remove('nav-open'); sync(); } });
                 mq.addEventListener('change', () => { body.classList.remove('nav-open'); sync(); });
                 sync();
+
+                // Live notification bell popover (toggle, click-outside, Esc)
+                const notifWrap = document.getElementById('notifWrap');
+                const notifBtn = document.getElementById('notifBtn');
+                const notifPopover = document.getElementById('notifPopover');
+                if (notifWrap && notifBtn && notifPopover) {
+                    const setNotifOpen = open => {
+                        notifPopover.hidden = !open;
+                        notifBtn.setAttribute('aria-expanded', String(open));
+                    };
+                    notifBtn.addEventListener('click', ev => {
+                        ev.stopPropagation();
+                        setNotifOpen(notifPopover.hidden);
+                    });
+                    document.addEventListener('click', ev => {
+                        if (!notifPopover.hidden && ev.target instanceof Node && !notifWrap.contains(ev.target)) {
+                            setNotifOpen(false);
+                        }
+                    });
+                    document.addEventListener('keydown', ev => {
+                        if (ev.key === 'Escape' && !notifPopover.hidden) {
+                            setNotifOpen(false);
+                            notifBtn.focus();
+                        }
+                    });
+                }
+
+                // Log Out confirmation modal (intercepts sidebar POST logout form)
+                const logoutOverlay = document.getElementById('kokuLogoutOverlay');
+                const logoutCancel = document.getElementById('logoutCancelBtn');
+                const logoutConfirm = document.getElementById('logoutConfirmBtn');
+                if (logoutOverlay && logoutCancel && logoutConfirm) {
+                    let pendingLogoutForm = null;
+                    let lastLogoutTrigger = null;
+
+                    const closeLogoutModal = () => {
+                        if (logoutOverlay.hidden) return;
+                        logoutOverlay.hidden = true;
+                        pendingLogoutForm = null;
+                        if (lastLogoutTrigger && typeof lastLogoutTrigger.focus === 'function') {
+                            lastLogoutTrigger.focus();
+                        }
+                        lastLogoutTrigger = null;
+                    };
+
+                    document.querySelectorAll('form[data-logout-confirm="true"]').forEach(form => {
+                        form.addEventListener('submit', ev => {
+                            ev.preventDefault();
+                            pendingLogoutForm = form;
+                            lastLogoutTrigger = form.querySelector('button[type="submit"]') || document.activeElement;
+                            logoutOverlay.hidden = false;
+                            logoutCancel.focus();
+                        });
+                    });
+
+                    logoutCancel.addEventListener('click', closeLogoutModal);
+                    logoutOverlay.addEventListener('click', ev => {
+                        if (ev.target === logoutOverlay) closeLogoutModal();
+                    });
+                    logoutConfirm.addEventListener('click', () => {
+                        const targetForm = pendingLogoutForm;
+                        logoutOverlay.hidden = true;
+                        pendingLogoutForm = null;
+                        if (targetForm) {
+                            HTMLFormElement.prototype.submit.call(targetForm);
+                        }
+                    });
+                    document.addEventListener('keydown', ev => {
+                        if (ev.key === 'Escape' && !logoutOverlay.hidden) {
+                            ev.preventDefault();
+                            closeLogoutModal();
+                        }
+                    });
+                }
             })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)

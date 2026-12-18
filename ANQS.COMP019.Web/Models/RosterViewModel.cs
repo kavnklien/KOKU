@@ -68,6 +68,27 @@ public sealed record RosterMember
     }
 }
 
+public sealed record RosterSubjectOption(
+    string CourseCode,
+    string CourseTitle,
+    int EnrolledCount);
+
+public sealed record PendingStudentNumberRequest(
+    string UserId,
+    string FullName,
+    string Initials,
+    string CurrentStudentNumber,
+    string RequestedStudentNumber,
+    string RequestedAt);
+
+/// <summary>Admin-only metadata for a queued password change request (never contains a password or hash).</summary>
+public sealed record PendingPasswordChangeRequest(
+    string UserId,
+    string FullName,
+    string Initials,
+    string StudentNumber,
+    string RequestedAt);
+
 public sealed class RosterViewModel
 {
     public static readonly IReadOnlyList<string> ValidFilters = new[] { "all", "pending", "approved", "officers", "irregular" };
@@ -87,12 +108,16 @@ public sealed class RosterViewModel
 
     public UserShell Shell { get; init; } = UserShell.ForRole(UserRole.Student);
     public IReadOnlyList<RosterMember> Members { get; init; } = Array.Empty<RosterMember>();
+    public IReadOnlyList<RosterSubjectOption> SubjectOptions { get; init; } = Array.Empty<RosterSubjectOption>();
+    public IReadOnlyList<PendingStudentNumberRequest> PendingStudentNumberChanges { get; init; } = Array.Empty<PendingStudentNumberRequest>();
+    public IReadOnlyList<PendingPasswordChangeRequest> PendingPasswordChanges { get; init; } = Array.Empty<PendingPasswordChangeRequest>();
     /// <summary>One of <see cref="ValidFilters"/>. Comes from /Roster?filter=pending.</summary>
     public string InitialFilter { get; init; } = "all";
 
     public bool IsAdmin => Shell.Role == UserRole.Admin;
 
     public int PendingCount => Members.Count(m => m.IsPending);
+    public int TotalPendingCount => PendingCount + PendingStudentNumberChanges.Count + PendingPasswordChanges.Count;
     public int ApprovedCount => Members.Count(m => !m.IsPending);
     public int OfficerCount => Members.Count(m => !m.IsPending && m.Role == UserRole.Officer);
 

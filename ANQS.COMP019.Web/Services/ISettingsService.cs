@@ -8,13 +8,17 @@ public sealed record SettingsOperationResult(
     string? ErrorMessage = null);
 
 /// <summary>
-/// Manages user profile customization (UserName) and self-service course enrollments.
+/// Manages Student Number change requests and self-service course enrollments.
 /// </summary>
 public interface ISettingsService
 {
     Task<SettingsPageViewModel?> GetSettingsAsync(string userId, bool isAdmin);
 
-    Task<SettingsOperationResult> UpdateUsernameAsync(string userId, UpdateUsernameViewModel model);
+    Task<SettingsOperationResult> RequestStudentNumberChangeAsync(
+        string userId,
+        RequestStudentNumberChangeViewModel model);
+
+    Task<SettingsOperationResult> CancelStudentNumberChangeAsync(string userId);
 
     Task<SettingsOperationResult> UpdateEnrollmentsAsync(string userId, UpdateEnrollmentsViewModel model);
 }

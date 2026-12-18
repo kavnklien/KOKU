@@ -9,6 +9,7 @@ public enum LoginOutcome
     Success,
     MustChangePassword,
     Unapproved,
+    Removed,
     InvalidCredentials,
     LockedOut
 }
@@ -22,6 +23,7 @@ public sealed record RegisterResult(
 
 public sealed record ChangePasswordResult(
     bool Succeeded,
+    bool QueuedForApproval = false,
     string? ErrorField = null,
     IReadOnlyList<string>? Errors = null);
 
@@ -37,6 +39,8 @@ public interface IAccountService
     Task<IReadOnlyList<SubjectOptionItem>> GetAvailableSubjectsAsync();
 
     Task<ChangePasswordResult> ChangePasswordAsync(string userId, ChangePasswordViewModel model);
+
+    Task<ChangePasswordResult> CancelPasswordChangeRequestAsync(string userId);
 
     Task LogoutAsync();
 

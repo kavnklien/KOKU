@@ -65,6 +65,11 @@ public sealed class CalendarViewModel
     /// <summary>True on localhost ?empty=1 Day-1 preview.</summary>
     public bool IsEmptyPreview { get; set; }
 
+    /// <summary>Live course codes from KokuDb.Subjects prefixed with "General".</summary>
+    public IReadOnlyList<string> AvailableSubjects { get; set; } = new[] { "General" };
+
+    public bool HasCatalogCourses => AvailableSubjects.Count > 1;
+
     public List<CalendarClassSession> Schedule { get; set; } = new();
 
     public List<ScheduleException> Exceptions { get; set; } = new();

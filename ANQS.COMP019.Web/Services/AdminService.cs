@@ -62,6 +62,9 @@ public sealed class AdminService(
 
         var isAdmin = shell.Role == UserRole.Admin;
         var members = new List<RosterMember>(users.Count);
+        var approvedUserIds = new HashSet<string>(StringComparer.Ordinal);
+        var pendingSnChanges = new List<(DateTimeOffset RequestedOrder, PendingStudentNumberRequest Request)>();
+        var pendingPwChanges = new List<(DateTimeOffset RequestedOrder, PendingPasswordChangeRequest Request)>();
 
         foreach (var user in users)
         {
@@ -70,15 +73,20 @@ public sealed class AdminService(
             var isApproved = user.IsApproved &&
                              string.Equals(user.AccountStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase);
 
-            // RA 10173 data minimization: Officers never receive pending accounts or Student IDs.
+            // RA 10173 data minimization: Officers never receive pending accounts or Student Numbers.
             if (!isAdmin && !isApproved)
             {
                 continue;
             }
 
+            if (isApproved)
+            {
+                approvedUserIds.Add(user.Id);
+            }
+
             var subjects = subjectsByUser.GetValueOrDefault(user.Id) ?? Array.Empty<string>();
 
-            members.Add(new RosterMember
+            var member = new RosterMember
             {
                 Id = user.Id,
                 FirstName = user.FirstName,
@@ -92,8 +100,71 @@ public sealed class AdminService(
                     : user.EnrollmentStatus,
                 Subjects = subjects,
                 IsCurrentUser = string.Equals(user.Id, currentUserId, StringComparison.Ordinal)
-            });
+            };
+
+            members.Add(member);
+
+            if (isAdmin && isApproved && !string.IsNullOrWhiteSpace(user.PendingStudentNumber))
+            {
+                var requestedAtDisplay = user.PendingStudentNumberRequestedAt is DateTimeOffset requestedUtc
+                    ? KokuTime.ToManila(requestedUtc.UtcDateTime).ToString("MMM d, yyyy · h:mm tt")
+                    : "Pending review";
+
+                pendingSnChanges.Add((
+                    user.PendingStudentNumberRequestedAt ?? DateTimeOffset.MinValue,
+                    new PendingStudentNumberRequest(
+                        UserId: user.Id,
+                        FullName: member.FullName,
+                        Initials: member.Initials,
+                        CurrentStudentNumber: user.StudentID,
+                        RequestedStudentNumber: user.PendingStudentNumber,
+                        RequestedAt: requestedAtDisplay)));
+            }
+
+            if (isAdmin && isApproved && !string.IsNullOrWhiteSpace(user.PendingPasswordHash))
+            {
+                var requestedAtDisplay = user.PendingPasswordRequestedAt is DateTimeOffset requestedUtc
+                    ? KokuTime.ToManila(requestedUtc.UtcDateTime).ToString("MMM d, yyyy · h:mm tt")
+                    : "Pending review";
+
+                pendingPwChanges.Add((
+                    user.PendingPasswordRequestedAt ?? DateTimeOffset.MinValue,
+                    new PendingPasswordChangeRequest(
+                        UserId: user.Id,
+                        FullName: member.FullName,
+                        Initials: member.Initials,
+                        StudentNumber: user.StudentID,
+                        RequestedAt: requestedAtDisplay)));
+            }
         }
+
+        var enrolledCountsByCourse = subjectRows
+            .Where(x => approvedUserIds.Contains(x.UserId))
+            .GroupBy(x => x.CourseCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.UserId).Distinct(StringComparer.Ordinal).Count(), StringComparer.OrdinalIgnoreCase);
+
+        var catalogSubjects = await dbContext.Subjects
+            .AsNoTracking()
+            .OrderBy(s => s.CourseCode)
+            .Select(s => new { s.CourseCode, s.CourseTitle })
+            .ToListAsync();
+
+        var subjectOptions = catalogSubjects
+            .Select(s => new RosterSubjectOption(
+                s.CourseCode,
+                s.CourseTitle,
+                enrolledCountsByCourse.GetValueOrDefault(s.CourseCode, 0)))
+            .ToList();
+
+        var orderedSnChanges = pendingSnChanges
+            .OrderBy(x => x.RequestedOrder)
+            .Select(x => x.Request)
+            .ToList();
+
+        var orderedPwChanges = pendingPwChanges
+            .OrderBy(x => x.RequestedOrder)
+            .Select(x => x.Request)
+            .ToList();
 
         var requested = (filter ?? "all").Trim().ToLowerInvariant();
         if (!RosterViewModel.ValidFilters.Contains(requested))
@@ -110,6 +181,9 @@ public sealed class AdminService(
         {
             Shell = shell,
             Members = members,
+            SubjectOptions = subjectOptions,
+            PendingStudentNumberChanges = orderedSnChanges,
+            PendingPasswordChanges = orderedPwChanges,
             InitialFilter = requested
         };
     }
@@ -369,6 +443,8 @@ public sealed class AdminService(
         }
 
         user.MustChangePassword = true;
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
 
@@ -382,6 +458,246 @@ public sealed class AdminService(
 
         await userManager.UpdateSecurityStampAsync(user);
         return new TempPasswordResetResult(true, TemporaryPassword: tempPassword);
+    }
+
+    public async Task<AdminActionResult> RemoveMemberAsync(string targetUserId, string actingAdminId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            return new AdminActionResult(false, "Invalid user identifier.");
+        }
+
+        if (string.Equals(targetUserId, actingAdminId, StringComparison.Ordinal))
+        {
+            return new AdminActionResult(false, "You cannot remove your own account.");
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return new AdminActionResult(false, "User account was not found.");
+        }
+
+        if (await userManager.IsInRoleAsync(user, Roles.Admin))
+        {
+            return new AdminActionResult(false, "Administrator accounts cannot be removed.");
+        }
+
+        if (string.Equals(user.AccountStatus, "REMOVED", StringComparison.OrdinalIgnoreCase))
+        {
+            return new AdminActionResult(false, "This account has already been removed.");
+        }
+
+        if (await userManager.IsInRoleAsync(user, Roles.Officer))
+        {
+            var removeOfficer = await userManager.RemoveFromRoleAsync(user, Roles.Officer);
+            if (!removeOfficer.Succeeded)
+            {
+                return new AdminActionResult(
+                    false,
+                    string.Join(" ", removeOfficer.Errors.Select(e => e.Description)));
+            }
+        }
+
+        // Soft-remove only: revoke section access immediately while preserving historical records.
+        user.IsApproved = false;
+        user.AccountStatus = "REMOVED";
+        user.OfficerPosition = null;
+        user.PendingStudentNumber = null;
+        user.PendingStudentNumberRequestedAt = null;
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new AdminActionResult(
+                false,
+                string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        await userManager.UpdateSecurityStampAsync(user);
+        return new AdminActionResult(true);
+    }
+
+    public async Task<StudentNumberChangeActionResult> ApproveStudentNumberChangeAsync(
+        string targetUserId,
+        string actingAdminId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            return new StudentNumberChangeActionResult(false, ErrorMessage: "Invalid user identifier.");
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return new StudentNumberChangeActionResult(false, ErrorMessage: "User account was not found.");
+        }
+
+        if (!user.IsApproved ||
+            !string.Equals(user.AccountStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            return new StudentNumberChangeActionResult(false, ErrorMessage: "Only active approved accounts can update their student number.");
+        }
+
+        var requested = user.PendingStudentNumber?.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            return new StudentNumberChangeActionResult(false, ErrorMessage: "There is no pending student number change request for this member.");
+        }
+
+        var normalizedRequested = userManager.NormalizeName(requested);
+        var inUse = await dbContext.Users
+            .AsNoTracking()
+            .AnyAsync(u =>
+                u.Id != targetUserId &&
+                (u.StudentID == requested ||
+                 (normalizedRequested != null && u.NormalizedUserName == normalizedRequested) ||
+                 u.PendingStudentNumber == requested));
+
+        if (inUse)
+        {
+            return new StudentNumberChangeActionResult(
+                false,
+                ErrorMessage: $"Student Number {requested} is already assigned to another account or pending request.");
+        }
+
+        var setUserNameResult = await userManager.SetUserNameAsync(user, requested);
+        if (!setUserNameResult.Succeeded)
+        {
+            return new StudentNumberChangeActionResult(
+                false,
+                ErrorMessage: string.Join(" ", setUserNameResult.Errors.Select(e => e.Description)));
+        }
+
+        user.StudentID = requested;
+        user.PendingStudentNumber = null;
+        user.PendingStudentNumberRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new StudentNumberChangeActionResult(
+                false,
+                ErrorMessage: string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        await userManager.UpdateSecurityStampAsync(user);
+        return new StudentNumberChangeActionResult(true, UpdatedStudentNumber: requested);
+    }
+
+    public async Task<AdminActionResult> RejectStudentNumberChangeAsync(
+        string targetUserId,
+        string actingAdminId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            return new AdminActionResult(false, "Invalid user identifier.");
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return new AdminActionResult(false, "User account was not found.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.PendingStudentNumber))
+        {
+            return new AdminActionResult(false, "There is no pending student number change request for this member.");
+        }
+
+        user.PendingStudentNumber = null;
+        user.PendingStudentNumberRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new AdminActionResult(
+                false,
+                string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        return new AdminActionResult(true);
+    }
+
+    public async Task<AdminActionResult> ApprovePasswordChangeAsync(
+        string targetUserId,
+        string actingAdminId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            return new AdminActionResult(false, "Invalid user identifier.");
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return new AdminActionResult(false, "User account was not found.");
+        }
+
+        if (string.Equals(user.AccountStatus, "REMOVED", StringComparison.OrdinalIgnoreCase) ||
+            !user.IsApproved ||
+            !string.Equals(user.AccountStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            return new AdminActionResult(false, "Only active approved accounts can apply a pending password change.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.PendingPasswordHash))
+        {
+            return new AdminActionResult(false, "There is no pending password change request for this member.");
+        }
+
+        // Apply the verified Identity password hash atomically and clear pending fields.
+        user.PasswordHash = user.PendingPasswordHash;
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
+        user.MustChangePassword = false;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new AdminActionResult(
+                false,
+                string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        await userManager.UpdateSecurityStampAsync(user);
+        return new AdminActionResult(true);
+    }
+
+    public async Task<AdminActionResult> RejectPasswordChangeAsync(
+        string targetUserId,
+        string actingAdminId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            return new AdminActionResult(false, "Invalid user identifier.");
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return new AdminActionResult(false, "User account was not found.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.PendingPasswordHash) && !user.PendingPasswordRequestedAt.HasValue)
+        {
+            return new AdminActionResult(false, "There is no pending password change request for this member.");
+        }
+
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new AdminActionResult(
+                false,
+                string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        return new AdminActionResult(true);
     }
 
     private static string GenerateTemporaryPassword(int length = 12)

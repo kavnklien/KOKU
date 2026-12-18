@@ -1921,10 +1921,15 @@
             }
 
             var generalOpt = fCourse ? fCourse.querySelector('option[value="General"]') : null;
+            var firstCourseOpt = fCourse
+                ? Array.prototype.find.call(fCourse.options, function (o) { return o.value && o.value !== 'General'; })
+                : null;
             if (generalOpt) {
-                generalOpt.disabled = isSched;
-                if (isSched && fCourse.value === 'General') {
-                    fCourse.value = state.filterSubject !== 'All' && state.filterSubject !== 'General' ? state.filterSubject : 'COMP 019';
+                generalOpt.disabled = isSched && !!firstCourseOpt;
+                if (isSched && fCourse.value === 'General' && firstCourseOpt) {
+                    fCourse.value = (state.filterSubject !== 'All' && state.filterSubject !== 'General')
+                        ? state.filterSubject
+                        : firstCourseOpt.value;
                 }
             }
 

@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -34,11 +33,11 @@ public sealed class SettingsController(
         return View(model);
     }
 
-    // POST: /Settings/UpdateUsername
+    // POST: /Settings/RequestStudentNumberChange
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateUsername(
-        [Bind(Prefix = "UsernameForm")] UpdateUsernameViewModel form)
+    public async Task<IActionResult> RequestStudentNumberChange(
+        [Bind(Prefix = "StudentNumberForm")] RequestStudentNumberChangeViewModel form)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -48,20 +47,45 @@ public sealed class SettingsController(
 
         if (!ModelState.IsValid)
         {
-            return await RebuildIndexWithErrorsAsync(userId, usernameForm: form);
+            return await RebuildIndexWithErrorsAsync(userId, studentNumberForm: form);
         }
 
-        var result = await settingsService.UpdateUsernameAsync(userId, form);
+        var result = await settingsService.RequestStudentNumberChangeAsync(userId, form);
         if (!result.Succeeded)
         {
             var key = string.IsNullOrEmpty(result.ErrorField)
                 ? string.Empty
-                : $"UsernameForm.{result.ErrorField}";
-            ModelState.AddModelError(key, result.ErrorMessage ?? "Could not update username.");
-            return await RebuildIndexWithErrorsAsync(userId, usernameForm: form);
+                : $"StudentNumberForm.{result.ErrorField}";
+            ModelState.AddModelError(key, result.ErrorMessage ?? "Could not submit Student Number change request.");
+            return await RebuildIndexWithErrorsAsync(userId, studentNumberForm: form);
         }
 
-        TempData["SettingsSuccess"] = $"Username updated to '{form.UserName}'.";
+        TempData["SettingsSuccess"] =
+            $"Student Number change request to '{form.RequestedStudentNumber}' submitted for Class President approval.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // POST: /Settings/CancelStudentNumberChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelStudentNumberChange()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var result = await settingsService.CancelStudentNumberChangeAsync(userId);
+        if (!result.Succeeded)
+        {
+            TempData["SettingsError"] = result.ErrorMessage ?? "Could not cancel request.";
+        }
+        else
+        {
+            TempData["SettingsSuccess"] = "Pending Student Number change request cancelled.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -99,7 +123,7 @@ public sealed class SettingsController(
 
     private async Task<IActionResult> RebuildIndexWithErrorsAsync(
         string userId,
-        UpdateUsernameViewModel? usernameForm = null,
+        RequestStudentNumberChangeViewModel? studentNumberForm = null,
         UpdateEnrollmentsViewModel? enrollmentForm = null)
     {
         var shell = await userShellService.BuildShellAsync(User);
@@ -113,12 +137,14 @@ public sealed class SettingsController(
         {
             FullName = model.FullName,
             StudentID = model.StudentID,
+            PendingStudentNumber = model.PendingStudentNumber,
+            PendingStudentNumberRequestedAt = model.PendingStudentNumberRequestedAt,
             RoleLabel = model.RoleLabel,
             AccountStatus = model.AccountStatus,
             IsAdmin = model.IsAdmin,
             TotalCoursesCount = model.TotalCoursesCount,
             EnrolledCount = model.EnrolledCount,
-            UsernameForm = usernameForm ?? model.UsernameForm,
+            StudentNumberForm = studentNumberForm ?? model.StudentNumberForm,
             EnrollmentForm = enrollmentForm ?? model.EnrollmentForm,
             AvailableSubjects = model.AvailableSubjects
         };

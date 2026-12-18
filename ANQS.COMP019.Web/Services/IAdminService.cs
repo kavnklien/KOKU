@@ -11,6 +11,11 @@ public sealed record TempPasswordResetResult(
     string? TemporaryPassword = null,
     string? ErrorMessage = null);
 
+public sealed record StudentNumberChangeActionResult(
+    bool Succeeded,
+    string? UpdatedStudentNumber = null,
+    string? ErrorMessage = null);
+
 /// <summary>
 /// Encapsulates Section Roster queries and Admin-only account approval, role, and password reset operations.
 /// </summary>
@@ -29,4 +34,14 @@ public interface IAdminService
         string actingAdminId);
 
     Task<TempPasswordResetResult> ResetTemporaryPasswordAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> RemoveMemberAsync(string targetUserId, string actingAdminId);
+
+    Task<StudentNumberChangeActionResult> ApproveStudentNumberChangeAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> RejectStudentNumberChangeAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> ApprovePasswordChangeAsync(string targetUserId, string actingAdminId);
+
+    Task<AdminActionResult> RejectPasswordChangeAsync(string targetUserId, string actingAdminId);
 }

@@ -61,6 +61,10 @@ namespace ANQS.COMP019.Web.Controllers
                     TempData["UnapprovedWarning"] = true;
                     return View(model);
 
+                case LoginOutcome.Removed:
+                    TempData["RemovedWarning"] = true;
+                    return View(model);
+
                 case LoginOutcome.LockedOut:
                     ModelState.AddModelError(
                         string.Empty,
@@ -139,11 +143,12 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction(nameof(Login));
             }
 
-            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
-            return View(new ChangePasswordViewModel
-            {
-                IsForcedReset = user.MustChangePassword
-            });
+            var shell = await userShellService.BuildShellAsync(User);
+            ViewData["Shell"] = shell;
+
+            var model = new ChangePasswordViewModel();
+            PopulatePasswordRequestState(user, shell.IsAdmin, model);
+            return View(model);
         }
 
         // POST: /Account/ChangePassword
@@ -160,8 +165,9 @@ namespace ANQS.COMP019.Web.Controllers
             }
 
             var wasForced = user.MustChangePassword;
-            model.IsForcedReset = wasForced;
-            ViewData["Shell"] = await userShellService.BuildShellAsync(User);
+            var shell = await userShellService.BuildShellAsync(User);
+            ViewData["Shell"] = shell;
+            PopulatePasswordRequestState(user, shell.IsAdmin, model);
 
             if (!ModelState.IsValid)
             {
@@ -185,8 +191,65 @@ namespace ANQS.COMP019.Web.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            TempData["PasswordChanged"] = "Your password has been updated successfully.";
+            TempData["PasswordChanged"] = result.QueuedForApproval
+                ? "Password change request submitted. Your current password remains active until the Class President approves it."
+                : "Your password has been updated successfully.";
+
             return RedirectToAction(nameof(ChangePassword));
+        }
+
+        // POST: /Account/CancelPasswordChangeRequest
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelPasswordChangeRequest(string? returnTo = null)
+        {
+            var user = await accountService.GetUserByPrincipalAsync(User);
+            if (user is null)
+            {
+                await accountService.LogoutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            var result = await accountService.CancelPasswordChangeRequestAsync(user.Id);
+            var goSettings = string.Equals(returnTo, "Settings", StringComparison.OrdinalIgnoreCase);
+
+            if (result.Succeeded)
+            {
+                if (goSettings)
+                {
+                    TempData["SettingsSuccess"] = "Pending password change request cancelled.";
+                    return RedirectToAction("Index", "Settings");
+                }
+
+                TempData["PasswordChanged"] = "Pending password change request cancelled.";
+                return RedirectToAction(nameof(ChangePassword));
+            }
+
+            var error = result.Errors?.FirstOrDefault() ?? "Could not cancel the password change request.";
+            if (goSettings)
+            {
+                TempData["SettingsError"] = error;
+                return RedirectToAction("Index", "Settings");
+            }
+
+            TempData["PasswordCancelError"] = error;
+            return RedirectToAction(nameof(ChangePassword));
+        }
+
+        private static void PopulatePasswordRequestState(
+            Models.Entities.ApplicationUser user,
+            bool isAdmin,
+            ChangePasswordViewModel model)
+        {
+            model.IsForcedReset = user.MustChangePassword;
+            model.RequiresAdminApproval = !user.MustChangePassword && !isAdmin;
+            model.HasPendingPasswordRequest =
+                !string.IsNullOrWhiteSpace(user.PendingPasswordHash) &&
+                user.PendingPasswordRequestedAt.HasValue;
+            model.PendingPasswordRequestedAtDisplay = user.PendingPasswordRequestedAt is DateTimeOffset requestedUtc
+                ? KokuTime.ToManila(requestedUtc.UtcDateTime).ToString("MMM d, yyyy · h:mm tt")
+                : null;
         }
 
         // POST: /Account/Logout

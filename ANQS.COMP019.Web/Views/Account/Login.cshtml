@@ -71,6 +71,13 @@
                             <span>Your account is still awaiting Class President approval. Please check back once approved.</span>
                         </div>
                     }
+                    @if (TempData["RemovedWarning"] is not null)
+                    {
+                        <div class="banner banner--error" role="alert">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+                            <span>Your account has been removed from this section. Please contact the Class President if you believe this is an error.</span>
+                        </div>
+                    }
                     @if (TempData["AuthError"] is not null)
                     {
                         <div class="banner banner--error" role="alert">

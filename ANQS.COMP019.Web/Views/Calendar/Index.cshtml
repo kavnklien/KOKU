@@ -78,7 +78,7 @@
     <header class="cal-header">
         <div class="cal-header-text">
             <h1 class="cal-title" id="calHeading" tabindex="-1">Calendar &amp; Tasks</h1>
-            <p class="cal-subtitle">Your assigned tasks sync with the dashboard. The timetable and items added here are previews.</p>
+            <p class="cal-subtitle">Assigned tasks sync with your dashboard.</p>
         </div>
         <button type="button" class="cal-btn cal-btn-primary" id="calAddBtn" data-cal-action="add">
             <span class="cal-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14" /></svg></span>
@@ -123,11 +123,15 @@
                                 <label for="calFilterSubject" class="cal-pop-label">Subject</label>
                                 <select id="calFilterSubject" class="cal-input cal-input-sm">
                                     <option value="All">All Subjects</option>
-                                    @foreach (var s in CalendarViewModel.Subjects)
+                                    @foreach (var s in Model.AvailableSubjects)
                                     {
                                         <option value="@s">@s</option>
                                     }
                                 </select>
+                                @if (!Model.HasCatalogCourses && Model.Role == UserRole.Admin)
+                                {
+                                    <a class="cal-helper-link" href="/Subjects">Add courses in Course Catalog</a>
+                                }
                             </div>
 
                             <div class="cal-pop-group">
@@ -361,11 +365,15 @@
                     <div class="cal-field">
                         <label for="calFieldCourse" class="cal-label">Subject</label>
                         <select id="calFieldCourse" name="CourseCode" class="cal-input">
-                            @foreach (var s in CalendarViewModel.Subjects)
+                            @foreach (var s in Model.AvailableSubjects)
                             {
                                 <option value="@s">@s</option>
                             }
                         </select>
+                        @if (!Model.HasCatalogCourses && Model.Role == UserRole.Admin)
+                        {
+                            <a class="cal-helper-link" href="/Subjects">Add courses in Course Catalog</a>
+                        }
                     </div>
 
                     <!-- Task due date field -->

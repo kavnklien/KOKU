@@ -2,6 +2,12 @@
 
 public enum UserRole { Admin, Officer, Student }
 
+public sealed record ShellNotificationItem(
+    string Title,
+    string Subtitle,
+    string Url,
+    string Tone = "teal");
+
 /// <summary>Everything the shared shell (_Layout) needs about the signed-in user. Mock data until Identity is wired.</summary>
 public sealed class UserShell
 {
@@ -11,6 +17,7 @@ public sealed class UserShell
     public UserRole Role { get; init; } = UserRole.Student;
     public int PendingApprovals { get; init; }
     public int AnnouncementBadge { get; init; }
+    public IReadOnlyList<ShellNotificationItem> Notifications { get; init; } = Array.Empty<ShellNotificationItem>();
 
     public string RoleLabel => Role switch
     {

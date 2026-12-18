@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 namespace ANQS.COMP019.Web.Services;
 
 /// <summary>
-/// Implements asynchronous user settings workflows for username updates and enrolled courses.
+/// Implements asynchronous user settings workflows for Student Number change requests and enrolled courses.
 /// </summary>
 public sealed class SettingsService(
     ApplicationDbContext dbContext,
     UserManager<ApplicationUser> userManager,
-    SignInManager<ApplicationUser> signInManager) : ISettingsService
+    TimeProvider timeProvider) : ISettingsService
 {
     public async Task<SettingsPageViewModel?> GetSettingsAsync(string userId, bool isAdmin)
     {
@@ -49,14 +49,20 @@ public sealed class SettingsService(
         {
             FullName = $"{user.FirstName} {user.LastName}".Trim(),
             StudentID = user.StudentID,
+            PendingStudentNumber = user.PendingStudentNumber,
+            PendingStudentNumberRequestedAt = user.PendingStudentNumberRequestedAt,
+            HasPendingPasswordChange = !string.IsNullOrWhiteSpace(user.PendingPasswordHash) && user.PendingPasswordRequestedAt.HasValue,
+            PendingPasswordRequestedAtDisplay = user.PendingPasswordRequestedAt is DateTimeOffset pwReqUtc
+                ? KokuTime.ToManila(pwReqUtc.UtcDateTime).ToString("MMM d, yyyy · h:mm tt")
+                : null,
             RoleLabel = roleLabel,
             AccountStatus = user.AccountStatus,
             IsAdmin = isAdmin,
             TotalCoursesCount = subjects.Count,
             EnrolledCount = options.Count(o => o.IsEnrolled),
-            UsernameForm = new UpdateUsernameViewModel
+            StudentNumberForm = new RequestStudentNumberChangeViewModel
             {
-                UserName = user.UserName ?? user.StudentID
+                RequestedStudentNumber = user.PendingStudentNumber ?? string.Empty
             },
             EnrollmentForm = new UpdateEnrollmentsViewModel
             {
@@ -70,9 +76,9 @@ public sealed class SettingsService(
         };
     }
 
-    public async Task<SettingsOperationResult> UpdateUsernameAsync(
+    public async Task<SettingsOperationResult> RequestStudentNumberChangeAsync(
         string userId,
-        UpdateUsernameViewModel model)
+        RequestStudentNumberChangeViewModel model)
     {
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
@@ -82,30 +88,70 @@ public sealed class SettingsService(
                 ErrorMessage: "User account could not be found.");
         }
 
-        var cleanUserName = model.UserName;
-        var normalized = userManager.NormalizeName(cleanUserName);
-
-        var taken = await userManager.Users.AnyAsync(
-            u => u.Id != userId && u.NormalizedUserName == normalized);
-
-        if (taken)
+        var requested = model.RequestedStudentNumber.Trim().ToUpperInvariant();
+        if (string.Equals(requested, user.StudentID, StringComparison.OrdinalIgnoreCase))
         {
             return new SettingsOperationResult(
                 Succeeded: false,
-                ErrorField: nameof(UpdateUsernameViewModel.UserName),
-                ErrorMessage: $"Username '{cleanUserName}' is already taken.");
+                ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
+                ErrorMessage: "Enter a Student Number different from your current one.");
         }
 
-        var setResult = await userManager.SetUserNameAsync(user, cleanUserName);
-        if (!setResult.Succeeded)
+        var normalized = userManager.NormalizeName(requested);
+        var inUse = await userManager.Users.AnyAsync(
+            u => u.Id != userId &&
+                 (u.StudentID == requested ||
+                  u.NormalizedUserName == normalized ||
+                  u.PendingStudentNumber == requested));
+
+        if (inUse)
         {
             return new SettingsOperationResult(
                 Succeeded: false,
-                ErrorField: nameof(UpdateUsernameViewModel.UserName),
-                ErrorMessage: string.Join(" ", setResult.Errors.Select(e => e.Description)));
+                ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
+                ErrorMessage: $"Student Number '{requested}' is already registered or has a pending request.");
         }
 
-        await signInManager.RefreshSignInAsync(user);
+        user.PendingStudentNumber = requested;
+        user.PendingStudentNumberRequestedAt = timeProvider.GetUtcNow();
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new SettingsOperationResult(
+                Succeeded: false,
+                ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
+                ErrorMessage: string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
+
+        return new SettingsOperationResult(Succeeded: true);
+    }
+
+    public async Task<SettingsOperationResult> CancelStudentNumberChangeAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return new SettingsOperationResult(
+                Succeeded: false,
+                ErrorMessage: "User account could not be found.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.PendingStudentNumber))
+        {
+            return new SettingsOperationResult(Succeeded: true);
+        }
+
+        user.PendingStudentNumber = null;
+        user.PendingStudentNumberRequestedAt = null;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return new SettingsOperationResult(
+                Succeeded: false,
+                ErrorMessage: string.Join(" ", updateResult.Errors.Select(e => e.Description)));
+        }
 
         return new SettingsOperationResult(Succeeded: true);
     }
