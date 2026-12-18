@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,8 @@ namespace ANQS.COMP019.Web.Controllers;
 public class HomeController(
     IUserShellService userShellService,
     IToDoService tasks,
-    TimeProvider timeProvider) : Controller
+    TimeProvider timeProvider,
+    IAnnouncementService announcementService) : Controller
 {
     private UserShell _shell = new();
 
@@ -53,10 +55,7 @@ public class HomeController(
 
     public async Task<IActionResult> Index()
     {
-        // TODO: Replace AnnouncementSeedStore / CreateMock with live KokuDb queries once backend wiring is complete.
-        // Mirror the same RBAC rule on every mutation endpoint: Admin can Pin/Edit/Delete any announcement;
-        // Officer can only Pin/Edit/Delete their own posts (never Admin-authored posts).
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId)) return Challenge();
 
         var items = (await tasks.GetMyTasksAsync(userId))
@@ -72,7 +71,27 @@ public class HomeController(
                 DueDetail = t.Calendar?.Deadline is DateTime due
                     ? KokuTime.ToManila(due).ToString("ddd, MMM d, yyyy h:mm tt") : ""
             }).ToList();
-        return View(DashboardViewModel.CreateMock(_shell, KokuTime.ManilaNow(timeProvider), items));
+
+        var live = await announcementService.GetDashboardDataAsync(userId, _shell.Role);
+        // Schedule and Next Up still use the Calendar preview. Task counts derive from the user's deadlines.
+        var now = KokuTime.ManilaNow(timeProvider);
+        var model = new DashboardViewModel
+        {
+            Shell = _shell,
+            CurrentUserId = userId,
+            NextUp = CalendarSeedStore.GetNextUp(now),
+            SubjectFilters = live.SubjectFilters,
+            ModalSubjects = live.ModalSubjects,
+            Announcements = live.ActiveAnnouncements.ToList(),
+            Deadlines = items,
+            Schedule = CalendarSeedStore.GetDashboardSchedule(now),
+            EnrollmentStatus = live.EnrollmentStatus,
+            EnrolledSubjects = live.EnrolledSubjects,
+            EnrolledSubjectCount = live.EnrolledSubjects.Count,
+            TotalSubjectCount = live.TotalSubjectCount
+        };
+
+        return View(model);
     }
 
     [AllowAnonymous]

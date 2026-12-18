@@ -38,8 +38,24 @@ public sealed class UserShellService(
             : 0;
 
         var nowUtc = KokuTime.UtcNow(timeProvider);
-        var activeAnnouncements = await dbContext.Announcements.CountAsync(
-            a => a.AnnouncementExpiration == null || a.AnnouncementExpiration > nowUtc);
+        int activeAnnouncements;
+        if (role == UserRole.Student)
+        {
+            var enrolledCodes = await dbContext.StudentSubjects
+                .AsNoTracking()
+                .Where(ss => ss.UserId == user.Id)
+                .Select(ss => ss.CourseCode)
+                .ToListAsync();
+
+            activeAnnouncements = await dbContext.Announcements.CountAsync(
+                a => (a.AnnouncementExpiration == null || a.AnnouncementExpiration > nowUtc) &&
+                     (a.CourseCode == null || enrolledCodes.Contains(a.CourseCode)));
+        }
+        else
+        {
+            activeAnnouncements = await dbContext.Announcements.CountAsync(
+                a => a.AnnouncementExpiration == null || a.AnnouncementExpiration > nowUtc);
+        }
 
         return new UserShell
         {
