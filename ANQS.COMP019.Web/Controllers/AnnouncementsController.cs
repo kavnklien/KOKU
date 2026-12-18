@@ -23,7 +23,7 @@ public class AnnouncementsController(
         ActionExecutingContext context,
         ActionExecutionDelegate next)
     {
-        _shell = await userShellService.BuildShellAsync(User);
+        UserRole? previewRole = null;
 
 #if DEBUG
         // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
@@ -38,16 +38,17 @@ public class AnnouncementsController(
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UtcNow.AddDays(1)
                 });
-                _shell = UserShell.ForRole(requested);
+                previewRole = requested;
             }
             else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
                      TryParseRole(saved, out var remembered))
             {
-                _shell = UserShell.ForRole(remembered);
+                previewRole = remembered;
             }
         }
 #endif
 
+        _shell = await userShellService.BuildShellAsync(User, previewRole);
         ViewData["Shell"] = _shell;
         await next();
     }
