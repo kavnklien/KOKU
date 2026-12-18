@@ -348,6 +348,7 @@
             mode: 'dashboard',
             rootId: 'dashBoardPage',
             canManage: @(shell.CanManage ? "true" : "false"),
+            sectionName: @Json.Serialize(sectionName),
             me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(shell.FullName), role: @Json.Serialize(shell.Role.ToString()) },
             items: @Json.Serialize(annSeed)
         });
