@@ -1,10 +1,14 @@
 @using ANQS.COMP019.Web.Models
+@using ANQS.COMP019.Web.Services
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
+@inject TimeProvider TimeProvider
 @{
     // Fall back to the least-privileged role if a controller forgot to set the shell.
     var shell = ViewData["Shell"] as UserShell ?? UserShell.ForRole(UserRole.Student);
     var active = ViewData["Active"] as string ?? "Dashboard";
     var pageTitle = ViewData["Title"] as string ?? "Dashboard";
-    var today = DateTime.Now;
+    var sectionName = AppOptions.Value.SectionName;
+    var today = KokuTime.ManilaNow(TimeProvider);
 
     // Locked-down shell for the forced password reset (set by the view via ViewData["MinimalShell"]).
     var minimal = ViewData["MinimalShell"] is true;
@@ -55,7 +59,7 @@
             <a class="brand" asp-controller="Home" asp-action="Index" aria-label="KOKU home">
                 <img src="~/images/koku-mascot.png" alt="" height="34" />
                 <span class="brand-name">KOKU</span>
-                <span class="brand-tag">BSCS 2-5</span>
+                <span class="brand-tag">@sectionName</span>
             </a>
         }
         else
@@ -63,7 +67,7 @@
             <div class="brand brand--static">
                 <img src="~/images/koku-mascot.png" alt="" height="34" />
                 <span class="brand-name">KOKU</span>
-                <span class="brand-tag">BSCS 2-5</span>
+                <span class="brand-tag">@sectionName</span>
             </div>
         }
 
@@ -132,7 +136,7 @@
                     <a class="nav-item @(active == "Announcements" ? "is-active" : "")" href="/Announcements" aria-current="@(active == "Announcements" ? "page" : null)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4z" /><path d="M17.5 9a4 4 0 0 1 0 6" /></svg>
                         <span>Announcements</span>
-                        <span class="nav-badge">@shell.AnnouncementBadge</span>
+                        <span class="nav-badge" id="navAnnBadge">@shell.AnnouncementBadge</span>
                     </a>
                     <a class="nav-item @(active == "Calendar" ? "is-active" : "")" href="/Calendar" aria-current="@(active == "Calendar" ? "page" : null)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m9 15 2 2 4-4" /></svg>
@@ -154,7 +158,7 @@
             </div>
 
             <div class="sidebar-foot">
-                <a class="nav-item @(active == "Settings" ? "is-active" : "")" asp-controller="Account" asp-action="ChangePassword" aria-current="@(active == "Settings" ? "page" : null)">
+                <a class="nav-item @(active == "Settings" ? "is-active" : "")" href="/Settings" aria-current="@(active == "Settings" ? "page" : null)">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
                     <span>Settings</span>
                 </a>

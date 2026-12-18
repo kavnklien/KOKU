@@ -19,6 +19,8 @@ namespace ANQS.COMP019.Web.Models.Entities
 
         public bool IsApproved { get; set; } = false;
 
+        public bool MustChangePassword { get; set; } = false;
+
         [Required]
         [MaxLength(20)]
         public string AccountStatus { get; set; } = "ACTIVE";

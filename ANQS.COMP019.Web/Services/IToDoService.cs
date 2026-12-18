@@ -15,6 +15,8 @@ public interface IToDoService
         int toDoId,
         string userId);
 
+    Task<bool> ReopenAsync(int toDoId, string userId);
+
     Task<int> AssignCalendarTasksAsync(
         int calendarId,
         string userId);

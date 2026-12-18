@@ -1,8 +1,10 @@
 ﻿@model ANQS.COMP019.Web.Models.RosterViewModel
 @using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
 @{
     // ViewData["Title"], ["Active"] and ["Shell"] are set by RosterController.
     var isAdmin = Model.IsAdmin;
+    var sectionName = AppOptions.Value.SectionName;
 
     // Pending queue: oldest request first (FIFO), so nobody waits behind newer sign-ups.
     var pending = Model.Members.Where(m => m.IsPending)
@@ -18,11 +20,16 @@
         : new[] { ("all", "All"), ("officers", "Class Officers"), ("irregular", "Irregular") };
 }
 
+@if (isAdmin)
+{
+    <form id="rosterAntiForgery" method="post" hidden>@Html.AntiForgeryToken()</form>
+}
+
 <div class="page roster-page">
     @* ---------- Header + live counts (the pills are buttons that jump to their section) ---------- *@
     <header class="roster-head">
         <div class="roster-head-text">
-            <h1 class="roster-title">BSCS 2-5 Section Roster</h1>
+            <h1 class="roster-title">@sectionName Section Roster</h1>
             @if (isAdmin)
             {
                 <p class="roster-sub">Approve new registrations, assign class officers, and reset passwords.</p>
@@ -439,7 +446,7 @@
                         const total = all.length;
                         setText('rosterEmptyTitle', total === 0 ? 'No members yet' : 'No members match your search');
                         setText('rosterEmptyText', total === 0
-                            ? 'Students appear here after they register for BSCS 2-5.'
+                            ? ('Students appear here after they register for ' + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(sectionName)) + '.')
                             : 'Try a different name, or clear the filters to see everyone.');
                         const clear = $('rosterClear');
                         if (clear) clear.hidden = total === 0;
@@ -489,7 +496,30 @@
                 if (target) target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
             }));
 
-            // ---- Admin demo actions (mock: nothing is saved) ----
+            // ---- Admin live actions (/Admin/* via fetch + antiforgery token) ----
+            const tokenInput = document.querySelector('#rosterAntiForgery input[name="__RequestVerificationToken"]');
+            const antiForgeryToken = tokenInput ? tokenInput.value : '';
+
+            async function postAdmin(url, fields) {
+                const body = new URLSearchParams(fields);
+                if (antiForgeryToken) body.set('__RequestVerificationToken', antiForgeryToken);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                    },
+                    body: body.toString()
+                });
+                let payload = null;
+                try { payload = await res.json(); } catch (e) { payload = null; }
+                if (!res.ok || !payload || !payload.succeeded) {
+                    throw new Error((payload && payload.error) ? payload.error : 'Action could not be completed.');
+                }
+                return payload;
+            }
+
             const initialsOf = (first, last) => {
                 const f = (first || '').trim(), l = (last || '').trim();
                 return ((f[0] || '') + (l[0] || '')).toUpperCase() || '?';
@@ -615,19 +645,10 @@
             const copyBtn = $('rosterCopy');
             let copyTimer = 0;
 
-            // TODO (backend): demo only. When wiring UserManager, generate the temporary password server-side with
-            // System.Security.Cryptography.RandomNumberGenerator: cryptographically random, 10-12 characters, meeting the
-            // Identity password rules, then set MustChangePassword. The prefix plus 4 digits used here is only ~9,000 guesses.
-            function tempPassword() {
-                const n = new Uint32Array(1);
-                crypto.getRandomValues(n);
-                return 'Koku@@' + String(1000 + (n[0] % 9000)); // 9 chars: upper, lower, symbol, digits
-            }
-
-            function showReset(row) {
+            function showReset(row, temporaryPassword) {
                 if (!resetDlg || !pwEl) return;
                 setText('rosterResetName', row.dataset.name || 'this student');
-                pwEl.textContent = tempPassword();
+                pwEl.textContent = temporaryPassword || '';
                 if (copyBtn) copyBtn.textContent = 'Copy';
                 openDialog(resetDlg);
             }
@@ -653,22 +674,39 @@
             if (resetDlg && pwEl) resetDlg.addEventListener('close', () => { pwEl.textContent = ''; });
 
             // One delegated handler for every row action
-            document.addEventListener('click', ev => {
+            document.addEventListener('click', async ev => {
                 const btn = ev.target instanceof Element ? ev.target.closest('[data-act]') : null;
                 if (!btn) return;
                 const el = btn.closest('.roster-item');
                 if (!el) return;
+                const userId = el.dataset.id || '';
                 const name = el.dataset.name || 'This student';
                 const act = btn.getAttribute('data-act');
 
                 if (act === 'approve') {
-                    approve(el);
+                    btn.disabled = true;
+                    try {
+                        await postAdmin('/Admin/Approve', { userId });
+                        approve(el);
+                    } catch (err) {
+                        toast(err instanceof Error ? err.message : 'Approval failed.');
+                    } finally {
+                        btn.disabled = false;
+                    }
                 } else if (act === 'reject') {
                     ask({
                         title: 'Reject this registration?',
                         text: name + ' will be removed from the pending queue and will need to register again.',
                         label: 'Reject', danger: true,
-                        run: () => { removeItem(el); toast(name + ' rejected.'); }
+                        run: async () => {
+                            try {
+                                await postAdmin('/Admin/Reject', { userId });
+                                removeItem(el);
+                                toast(name + ' rejected.');
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Rejection failed.');
+                            }
+                        }
                     });
                 } else if (act === 'role') {
                     const making = el.dataset.role !== 'officer';
@@ -678,16 +716,29 @@
                             ? name + ' will be able to post announcements and add schedule items.'
                             : name + ' will go back to a regular student account and lose posting and section roster access.',
                         label: making ? 'Assign officer' : 'Remove officer', danger: !making,
-                        run: () => {
-                            setOfficer(el, making);
-                            sortDirectory();
-                            recount();
-                            apply();
-                            toast(making ? name + ' is now a Class Officer.' : name + ' is now a Student.');
+                        run: async () => {
+                            try {
+                                await postAdmin('/Admin/SetOfficerRole', { userId, makeOfficer: String(making) });
+                                setOfficer(el, making);
+                                sortDirectory();
+                                recount();
+                                apply();
+                                toast(making ? name + ' is now a Class Officer.' : name + ' is now a Student.');
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Role update failed.');
+                            }
                         }
                     });
                 } else if (act === 'reset') {
-                    showReset(el);
+                    btn.disabled = true;
+                    try {
+                        const data = await postAdmin('/Admin/ResetPassword', { userId });
+                        showReset(el, data.temporaryPassword || '');
+                    } catch (err) {
+                        toast(err instanceof Error ? err.message : 'Password reset failed.');
+                    } finally {
+                        btn.disabled = false;
+                    }
                 }
             });
 

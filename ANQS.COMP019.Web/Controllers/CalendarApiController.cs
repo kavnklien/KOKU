@@ -151,6 +151,7 @@ public class CalendarApiController(
     // ==================================================
 
     // PUT: /api/calendar/15
+    [HttpPost("{calendarId:int}/update")]
     [HttpPut("{calendarId:int}")]
     [Authorize(Roles = Roles.Admin + "," + Roles.Officer)]
     public async Task<IActionResult> Update(

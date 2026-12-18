@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ANQS.COMP019.Web.Services;
 
 public class CalendarService(
-    ApplicationDbContext dbContext) : ICalendarService
+    ApplicationDbContext dbContext, TimeProvider timeProvider) : ICalendarService
 {
     // ==================================================
     // READ OPERATIONS
@@ -318,7 +318,7 @@ public class CalendarService(
         // Archive without permanently deleting the record.
         calendar.IsArchived = true;
 
-        calendar.ArchivedAt = DateTime.UtcNow;
+        calendar.ArchivedAt = KokuTime.UtcNow(timeProvider);
 
         // Persist the archival changes.
         await dbContext.SaveChangesAsync();

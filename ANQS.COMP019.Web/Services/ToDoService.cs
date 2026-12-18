@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ANQS.COMP019.Web.Services;
 
 public class ToDoService(
-    ApplicationDbContext dbContext) : IToDoService
+    ApplicationDbContext dbContext, TimeProvider timeProvider) : IToDoService
 {
     // ==================================================
     // OWNERSHIP AND ACCOUNT VALIDATION
@@ -88,7 +88,7 @@ public class ToDoService(
             .ToListAsync();
 
         // Use one consistent time for all retrieved tasks.
-        var currentTimeUtc = DateTime.UtcNow;
+        var currentTimeUtc = KokuTime.UtcNow(timeProvider);
 
         foreach (var task in tasks)
         {
@@ -119,7 +119,7 @@ public class ToDoService(
         task.Status = ToDoStatusRules.GetEffectiveStatus(
             task.Status,
             task.Calendar?.Deadline,
-            DateTime.UtcNow);
+            KokuTime.UtcNow(timeProvider));
 
         return task;
     }
@@ -128,6 +128,16 @@ public class ToDoService(
     // ==================================================
     // TASK COMPLETION
     // ==================================================
+
+    // Open tasks derive Missing from the current deadline at read time.
+    public async Task<bool> ReopenAsync(int toDoId, string userId)
+    {
+        var rows = await GetMyTasksQuery(userId)
+            .Where(t => t.ToDoID == toDoId)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(t => t.Status, ToDoStatus.Pending));
+        return rows > 0;
+    }
 
     public async Task<bool> CompleteAsync(
         int toDoId,

@@ -105,6 +105,15 @@ public class ToDoApiController(
     // TASK COMPLETION
     // ==================================================
 
+    [HttpPost("{toDoId:int}/reopen")]
+    public async Task<IActionResult> Reopen(int toDoId)
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        return await toDoService.ReopenAsync(toDoId, userId)
+            ? NoContent() : NotFound();
+    }
+
     // POST: /api/todos/10/complete
     [HttpPost("{toDoId:int}/complete")]
     public async Task<IActionResult> Complete(

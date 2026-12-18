@@ -27,6 +27,10 @@ namespace ANQS.COMP019.Web.Data
                 "IsApproved",
                 user.IsApproved ? bool.TrueString : bool.FalseString));
 
+            identity.AddClaim(new Claim(
+                "MustChangePassword",
+                user.MustChangePassword ? bool.TrueString : bool.FalseString));
+
             return identity;
         }
     }

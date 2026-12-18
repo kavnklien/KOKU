@@ -1,10 +1,15 @@
 using ANQS.COMP019.Web.Data;
+using ANQS.COMP019.Web.Filters;
+using ANQS.COMP019.Web.Models;
 using ANQS.COMP019.Web.Models.Entities;
+using ANQS.COMP019.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using ANQS.COMP019.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<KokuAppOptions>(
+    builder.Configuration.GetSection("App"));
 
 // Configure the database.
 var connectionString =
@@ -62,7 +67,17 @@ builder.Services.AddScoped<ICalendarService, CalendarService>();
 
 builder.Services.AddScoped<IToDoService, ToDoService>();
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IUserShellService, UserShellService>();
+builder.Services.AddScoped<ISubjectService, SubjectService>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<MustChangePasswordFilter>();
+});
 builder.Services.AddRazorPages();
 
 var app = builder.Build();

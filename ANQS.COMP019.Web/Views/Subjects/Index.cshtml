@@ -1,0 +1,256 @@
+@model ANQS.COMP019.Web.Models.SubjectCatalogViewModel
+@{
+    ViewData["Title"] = "Course Catalog";
+    ViewData["Active"] = "Subjects";
+}
+
+<link rel="stylesheet" href="~/css/koku-manage.css" asp-append-version="true" />
+
+<div class="km-page">
+    <section class="km-head" aria-labelledby="catalogHeading">
+        <div>
+            <span class="km-eyebrow">Admin Management</span>
+            <h1 id="catalogHeading">Course Catalog</h1>
+            <p>Add, edit, or remove courses for your section. Courses added here immediately appear in Sign Up, Settings, Announcements, Calendar, and To-Do filters.</p>
+        </div>
+        <div class="km-head-actions">
+            <a class="km-btn km-btn--outline" asp-controller="Settings" asp-action="Index">
+                Back to Settings
+            </a>
+        </div>
+    </section>
+
+    @if (TempData["SubjectSuccess"] is string okMessage)
+    {
+        <div class="km-alert km-alert--ok" role="status">@okMessage</div>
+    }
+    @if (TempData["SubjectError"] is string errMessage)
+    {
+        <div class="km-alert km-alert--error" role="alert">@errMessage</div>
+    }
+
+    <div class="km-grid km-grid--catalog">
+        @* ---------- Create Course Card ---------- *@
+        <section class="km-card" aria-labelledby="addCourseHeading">
+            <div class="km-card-head">
+                <div>
+                    <h2 id="addCourseHeading">Add New Course</h2>
+                    <p class="km-sub">Course codes are unique and normalized to uppercase.</p>
+                </div>
+            </div>
+
+            <form asp-action="Create" method="post" class="km-form" novalidate>
+                <div asp-validation-summary="ModelOnly" class="km-val-summary" role="alert"></div>
+
+                <div class="km-field">
+                    <label class="km-label" asp-for="NewSubject.CourseCode"></label>
+                    <input class="km-input"
+                           asp-for="NewSubject.CourseCode"
+                           id="newCourseCode"
+                           placeholder="e.g. COMP 019"
+                           maxlength="20"
+                           autocapitalize="characters"
+                           spellcheck="false" />
+                    <span asp-validation-for="NewSubject.CourseCode" class="km-error" aria-live="polite"></span>
+                </div>
+
+                <div class="km-field">
+                    <label class="km-label" asp-for="NewSubject.CourseTitle"></label>
+                    <input class="km-input"
+                           asp-for="NewSubject.CourseTitle"
+                           placeholder="e.g. Applications Development"
+                           maxlength="150" />
+                    <span asp-validation-for="NewSubject.CourseTitle" class="km-error" aria-live="polite"></span>
+                </div>
+
+                <label class="km-check-row">
+                    <input asp-for="NewSubject.AutoEnrollRegularStudents" />
+                    <span class="km-check-text">
+                        <strong>Auto-enroll Regular students</strong>
+                        <span>Automatically links all @Model.RegularStudentCount existing Regular student(s) to this course.</span>
+                    </span>
+                </label>
+
+                <button type="submit" class="km-btn km-btn--primary">Add Course</button>
+            </form>
+        </section>
+
+        @* ---------- Active Courses List ---------- *@
+        <section class="km-card" aria-labelledby="activeCoursesHeading">
+            <div class="km-card-head">
+                <div>
+                    <h2 id="activeCoursesHeading">Active Courses (@Model.Subjects.Count)</h2>
+                    <p class="km-sub">Courses referenced by enrollments, announcements, or schedules cannot be deleted until cleared.</p>
+                </div>
+                @if (Model.Subjects.Count > 0)
+                {
+                    <div class="km-search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="6.5" />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                        <input type="search" id="courseSearch" placeholder="Filter courses..." aria-label="Filter courses" autocomplete="off" />
+                    </div>
+                }
+            </div>
+
+            @if (Model.Subjects.Count == 0)
+            {
+                <div class="km-empty">
+                    <h3>No courses in the catalog yet</h3>
+                    <p>Add your section's first course using the form on the left to enable course-filtered enrollments and feeds.</p>
+                </div>
+            }
+            else
+            {
+                <div class="km-course-list" id="courseList">
+                    @foreach (var item in Model.Subjects)
+                    {
+                        <article class="km-course-row"
+                                 data-search="@($"{item.CourseCode} {item.CourseTitle}".ToLowerInvariant())">
+                            <div class="km-course-info">
+                                <div class="km-course-header">
+                                    <span class="km-code-tag">@item.CourseCode</span>
+                                    <span class="km-course-name">@item.CourseTitle</span>
+                                </div>
+                                <div class="km-usage">
+                                    <span class="km-badge km-badge--soft">@item.EnrolledStudentCount Enrolled</span>
+                                    <span class="km-badge km-badge--soft">@item.AnnouncementCount Announcements</span>
+                                    <span class="km-badge km-badge--soft">@item.CalendarCount Calendar</span>
+                                </div>
+                            </div>
+
+                            <div class="km-actions">
+                                <button type="button"
+                                        class="km-btn km-btn--outline km-btn--sm"
+                                        data-edit-code="@item.CourseCode"
+                                        data-edit-title="@item.CourseTitle">
+                                    Edit
+                                </button>
+
+                                @if (item.CanDelete)
+                                {
+                                    <button type="button"
+                                            class="km-btn km-btn--danger km-btn--sm"
+                                            data-delete-code="@item.CourseCode"
+                                            data-delete-title="@item.CourseTitle">
+                                        Delete
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="km-btn km-btn--outline km-btn--sm"
+                                            disabled
+                                            title="In use by @item.TotalReferences record(s)">
+                                        In Use
+                                    </button>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@* ---------- Edit Modal ---------- *@
+<dialog class="km-dialog" id="editCourseModal" aria-labelledby="editModalTitle">
+    <div class="km-dialog-body">
+        <div class="km-dialog-head">
+            <h2 id="editModalTitle">Edit Course Title</h2>
+            <button type="button" class="km-btn km-btn--outline km-btn--sm" data-close-modal="editCourseModal">Close</button>
+        </div>
+
+        <form asp-action="Edit" method="post" class="km-form">
+            <div class="km-field">
+                <label class="km-label" for="editCourseCode">Course Code</label>
+                <input class="km-input" id="editCourseCode" name="CourseCode" readonly />
+            </div>
+            <div class="km-field">
+                <label class="km-label" for="editCourseTitle">Course Title</label>
+                <input class="km-input" id="editCourseTitle" name="CourseTitle" maxlength="150" required />
+            </div>
+            <div class="km-actions">
+                <button type="submit" class="km-btn km-btn--primary">Save Changes</button>
+                <button type="button" class="km-btn km-btn--outline" data-close-modal="editCourseModal">Cancel</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+@* ---------- Delete Modal ---------- *@
+<dialog class="km-dialog" id="deleteCourseModal" aria-labelledby="deleteModalTitle">
+    <div class="km-dialog-body">
+        <div class="km-dialog-head">
+            <h2 id="deleteModalTitle">Delete Course?</h2>
+            <button type="button" class="km-btn km-btn--outline km-btn--sm" data-close-modal="deleteCourseModal">Close</button>
+        </div>
+        <p class="km-sub" id="deleteModalCopy">Are you sure you want to remove this course?</p>
+
+        <form asp-action="Delete" method="post" class="km-actions">
+            <input type="hidden" id="deleteCourseCode" name="courseCode" />
+            <button type="submit" class="km-btn km-btn--danger">Confirm Delete</button>
+            <button type="button" class="km-btn km-btn--outline" data-close-modal="deleteCourseModal">Cancel</button>
+        </form>
+    </div>
+</dialog>
+
+@section Scripts {
+    <script>
+        (() => {
+            const codeInput = document.getElementById('newCourseCode');
+            if (codeInput) {
+                codeInput.addEventListener('input', () => {
+                    const pos = codeInput.selectionStart;
+                    codeInput.value = codeInput.value.toUpperCase();
+                    if (pos !== null) codeInput.setSelectionRange(pos, pos);
+                });
+            }
+
+            const search = document.getElementById('courseSearch');
+            const rows = Array.from(document.querySelectorAll('#courseList .km-course-row'));
+            if (search) {
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    rows.forEach(r => {
+                        r.hidden = q.length > 0 && !r.dataset.search.includes(q);
+                    });
+                });
+            }
+
+            const editModal = document.getElementById('editCourseModal');
+            const editCode = document.getElementById('editCourseCode');
+            const editTitle = document.getElementById('editCourseTitle');
+            document.querySelectorAll('[data-edit-code]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    editCode.value = btn.dataset.editCode || '';
+                    editTitle.value = btn.dataset.editTitle || '';
+                    editModal.showModal();
+                    editTitle.focus();
+                });
+            });
+
+            const deleteModal = document.getElementById('deleteCourseModal');
+            const deleteCode = document.getElementById('deleteCourseCode');
+            const deleteCopy = document.getElementById('deleteModalCopy');
+            document.querySelectorAll('[data-delete-code]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const code = btn.dataset.deleteCode || '';
+                    const title = btn.dataset.deleteTitle || '';
+                    deleteCode.value = code;
+                    deleteCopy.textContent = `Remove "${code} — ${title}" from the course catalog? This cannot be undone.`;
+                    deleteModal.showModal();
+                });
+            });
+
+            document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const modal = document.getElementById(btn.dataset.closeModal);
+                    if (modal && modal.open) modal.close();
+                });
+            });
+        })();
+    </script>
+}
