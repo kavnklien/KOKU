@@ -2,6 +2,7 @@ using ANQS.COMP019.Web.Data;
 using ANQS.COMP019.Web.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using ANQS.COMP019.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -56,6 +57,11 @@ builder.Services.AddAuthorizationBuilder()
               .RequireClaim("AccountStatus", "ACTIVE")
               .RequireClaim("IsApproved", bool.TrueString));
 
+// Calendar and ToDo backend services.
+builder.Services.AddScoped<ICalendarService, CalendarService>();
+
+builder.Services.AddScoped<IToDoService, ToDoService>();
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
@@ -93,6 +99,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+app.MapControllers();
 
 app.MapControllerRoute(
     name: "default",
