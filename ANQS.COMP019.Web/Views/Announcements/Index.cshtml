@@ -1,6 +1,8 @@
 ﻿@model ANQS.COMP019.Web.Models.AnnouncementsViewModel
 @using ANQS.COMP019.Web.Models
+@inject Microsoft.Extensions.Options.IOptions<KokuAppOptions> AppOptions
 @{
+    var sectionName = AppOptions.Value.SectionName;
     var seed = Model.Items.Select(i => new
     {
         id = i.Id,
@@ -10,9 +12,11 @@
         pinned = i.IsPinned,
         urgent = i.IsUrgent,
         author = i.AuthorName,
+        authorId = i.AuthorId,
         role = i.AuthorRole,
         ts = i.PostedAt,
-        expiresAt = i.ExpiresAt
+        expiresAt = i.ExpiresAt,
+        canManage = i.CanManage
     }).ToList();
 }
 
@@ -21,7 +25,7 @@
     <header class="ann-header">
         <div class="ann-header-text">
             <h1 class="ann-title" id="annHeading" tabindex="-1">Section Announcements</h1>
-            <p class="ann-subtitle">Official updates, deadlines, and reminders for BSCS 2-5.</p>
+            <p class="ann-subtitle">Official updates, deadlines, and reminders for @sectionName.</p>
         </div>
         @if (Model.CanManage)
         {
@@ -134,7 +138,11 @@
     <div class="ann-empty" id="annEmpty" hidden></div>
 </div>
 
-@await Html.PartialAsync("_AnnouncementModals", Model.CanManage)
+@await Html.PartialAsync("_AnnouncementModals", new AnnouncementModalsViewModel
+{
+    CanManage = Model.CanManage,
+    Subjects = Model.AvailableSubjects
+})
 
 @section Scripts {
     <script src="~/js/announcements.js" asp-append-version="true"></script>
@@ -143,7 +151,7 @@
             mode: 'board',
             rootId: 'annPage',
             canManage: @(Model.CanManage ? "true" : "false"),
-            me: { name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
+            me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },
             items: @Json.Serialize(seed)
         });
     </script>

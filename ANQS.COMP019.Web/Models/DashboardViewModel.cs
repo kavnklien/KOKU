@@ -98,9 +98,11 @@ public sealed class ScheduleItem
 public sealed class DashboardViewModel
 {
     public UserShell Shell { get; init; } = UserShell.ForRole(UserRole.Student);
+    public string CurrentUserId { get; init; } = string.Empty;
     public NextUpItem NextUp { get; init; } = new();
 
     public IReadOnlyList<string> SubjectFilters { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> ModalSubjects { get; init; } = ["General"];
     public IReadOnlyList<AnnouncementBoardItem> Announcements { get; init; } = Array.Empty<AnnouncementBoardItem>();
     public IReadOnlyList<DeadlineItem> Deadlines { get; init; } = Array.Empty<DeadlineItem>();
     public IReadOnlyList<ScheduleItem> Schedule { get; init; } = Array.Empty<ScheduleItem>();

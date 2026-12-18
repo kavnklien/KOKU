@@ -1,98 +1,209 @@
-﻿using ANQS.COMP019.Web.Models;
+﻿using System.Security.Claims;
+using ANQS.COMP019.Web.Data;
+using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ANQS.COMP019.Web.Controllers;
 
-// NOTE: Mirror any class-level [Authorize] used by RosterController/HomeController here.
-// TODO (backend handoff): wire [HttpPost] Create/Edit/TogglePin/Delete with
-// [Authorize(Roles = "Admin,Officer")] and [ValidateAntiForgeryToken], mapping ExpiresAt to
-// Announcement.AnnouncementExpiration. Enforce RBAC server-side on every mutation:
-// Admin can Pin/Edit/Delete any post; Officer can only Pin/Edit/Delete their own posts
-// (announcement.UserId == currentUserId && !authorIsAdmin — never Admin-authored posts).
-public class AnnouncementsController : Controller
+[Authorize(Policy = "ActiveUser")]
+public class AnnouncementsController(
+    IUserShellService userShellService,
+    IAnnouncementService announcementService) : Controller
 {
-    // Release / production default: least privilege.
-    private UserShell _shell = UserShell.ForRole(UserRole.Student);
+    private UserShell _shell = new();
 
 #if DEBUG
     private const string RoleCookie = "koku_role";
 #endif
 
-    public override void OnActionExecuting(ActionExecutingContext context)
+    public override async Task OnActionExecutionAsync(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next)
     {
+        _shell = await userShellService.BuildShellAsync(User);
+
 #if DEBUG
-        // DEV ONLY: same ?role=Admin|Officer|Student preview resolver + cookie as HomeController and RosterController.
-        // Compiled out of Release builds so roles cannot be switched via query string in production.
+        // DEV ONLY: optional ?role=Admin|Officer|Student preview switcher on localhost Debug builds.
         if (IsLocalHost())
         {
-            var role = UserRole.Admin;
-
             if (TryParseRole(Request.Query["role"].ToString(), out var requested))
             {
-                role = requested;
-                Response.Cookies.Append(RoleCookie, role.ToString(), new CookieOptions
+                Response.Cookies.Append(RoleCookie, requested.ToString(), new CookieOptions
                 {
                     HttpOnly = true,
                     IsEssential = true,
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UtcNow.AddDays(1)
                 });
+                _shell = UserShell.ForRole(requested);
             }
-            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) && TryParseRole(saved, out var remembered))
+            else if (Request.Cookies.TryGetValue(RoleCookie, out var saved) &&
+                     TryParseRole(saved, out var remembered))
             {
-                role = remembered;
+                _shell = UserShell.ForRole(remembered);
             }
-
-            _shell = UserShell.ForRole(role);
         }
-        else
 #endif
-        {
-            // TODO: Replace with signed-in user's claims (FullName, StudentNumber, Role, badge counts).
-            var role = User.IsInRole("Admin")
-                ? UserRole.Admin
-                : User.IsInRole("Officer")
-                    ? UserRole.Officer
-                    : UserRole.Student;
-            _shell = UserShell.ForRole(role);
-        }
 
         ViewData["Shell"] = _shell;
-        base.OnActionExecuting(context);
+        await next();
     }
 
-    // TODO: Replace AnnouncementSeedStore with live KokuDb queries and wire [HttpPost] Create/Edit/TogglePin/Delete
-    // with [Authorize(Roles = "Admin,Officer")] and [ValidateAntiForgeryToken].
-    // The Create/Edit form in _AnnouncementModals.cshtml already renders @Html.AntiForgeryToken() and uses
-    // model-binding-friendly field names (Id, Title, Tag, Body, Priority, IsPinned, ExpiresAt).
+    // GET: /Announcements, /Announcements/Index
     [HttpGet("/Announcements")]
     [HttpGet("/Announcements/Index")]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
         ViewData["Active"] = "Announcements";
         ViewData["Title"] = "Announcements";
 
-        var now = DateTimeOffset.Now;
-        var items = AnnouncementSeedStore.GetForRole(_shell.Role, now);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var model = await announcementService.GetBoardAsync(userId, _shell.Role, _shell.FullName);
 
 #if DEBUG
         // Day-1 empty state preview (localhost only): /Announcements?empty=1
         if (IsLocalHost() && Request.Query["empty"] == "1")
         {
-            items = new List<AnnouncementBoardItem>();
+            model.Items = [];
         }
 #endif
 
-        var model = new AnnouncementsViewModel
-        {
-            Role = _shell.Role,
-            CurrentUserName = _shell.FullName,
-            Items = items
-        };
-
         return View(model);
     }
+
+    // POST: /Announcements/Create
+    [HttpPost]
+    [Authorize(Policy = "ActiveUser", Roles = $"{Roles.Admin},{Roles.Officer}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(AnnouncementInputModel input)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationErrorResponse();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await announcementService.CreateAsync(userId, input);
+        return MutationResponse(result);
+    }
+
+    // POST: /Announcements/Edit
+    [HttpPost]
+    [Authorize(Policy = "ActiveUser", Roles = $"{Roles.Admin},{Roles.Officer}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(AnnouncementInputModel input)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationErrorResponse();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await announcementService.EditAsync(userId, input);
+        return MutationResponse(result);
+    }
+
+    // POST: /Announcements/TogglePin
+    [HttpPost]
+    [Authorize(Policy = "ActiveUser", Roles = $"{Roles.Admin},{Roles.Officer}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePin(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await announcementService.TogglePinAsync(userId, id);
+        return MutationResponse(result);
+    }
+
+    // POST: /Announcements/Delete
+    [HttpPost]
+    [Authorize(Policy = "ActiveUser", Roles = $"{Roles.Admin},{Roles.Officer}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await announcementService.DeleteAsync(userId, id);
+        return MutationResponse(result);
+    }
+
+    private IActionResult ValidationErrorResponse()
+    {
+        var firstError = ModelState.Values
+            .SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage)
+            .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+            ?? "Check the announcement fields and try again.";
+
+        var field = ModelState
+            .FirstOrDefault(kv => kv.Value is { Errors.Count: > 0 })
+            .Key;
+
+        if (WantsJson())
+        {
+            return BadRequest(new { ok = false, error = firstError, field });
+        }
+
+        TempData["AnnouncementError"] = firstError;
+        return RedirectToAction(nameof(Index));
+    }
+
+    private IActionResult MutationResponse(AnnouncementActionResult result)
+    {
+        if (WantsJson())
+        {
+            if (!result.Succeeded)
+            {
+                return StatusCode(result.StatusCode, new
+                {
+                    ok = false,
+                    error = result.Message,
+                    field = result.ErrorField
+                });
+            }
+
+            return Ok(new
+            {
+                ok = true,
+                message = result.Message,
+                activeCount = result.ActiveCount,
+                item = result.Item is null ? null : ToJsonItem(result.Item)
+            });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["AnnouncementSuccess"] = result.Message;
+        }
+        else
+        {
+            TempData["AnnouncementError"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    private static object ToJsonItem(AnnouncementBoardItem item) => new
+    {
+        id = item.Id,
+        title = item.Title,
+        body = item.Body,
+        tag = item.Tag,
+        pinned = item.IsPinned,
+        urgent = item.IsUrgent,
+        author = item.AuthorName,
+        authorId = item.AuthorId,
+        role = item.AuthorRole,
+        ts = item.PostedAt,
+        expiresAt = item.ExpiresAt,
+        canManage = item.CanManage
+    };
+
+    private bool WantsJson() =>
+        string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
+        Request.Headers.Accept.Any(a =>
+            a is not null && a.Contains("application/json", StringComparison.OrdinalIgnoreCase));
 
 #if DEBUG
     private bool IsLocalHost()

@@ -20,9 +20,11 @@
         pinned = i.IsPinned,
         urgent = i.IsUrgent,
         author = i.AuthorName,
+        authorId = i.AuthorId,
         role = i.AuthorRole,
         ts = i.PostedAt,
-        expiresAt = i.ExpiresAt
+        expiresAt = i.ExpiresAt,
+        canManage = i.CanManage
     }).ToList();
 }
 @* Role-specific hero actions: Admin and Officer post content, Officers also add schedule/task items,
@@ -297,7 +299,11 @@
 </div>
 
 @* Shared Announcement Modals (View Details, Create/Edit, Delete + Toast) *@
-@await Html.PartialAsync("_AnnouncementModals", shell.CanManage)
+@await Html.PartialAsync("_AnnouncementModals", new ANQS.COMP019.Web.Models.AnnouncementModalsViewModel
+{
+    CanManage = shell.CanManage,
+    Subjects = Model.ModalSubjects
+})
 
 @if (!shell.IsAdmin)
 {
@@ -336,7 +342,7 @@
             mode: 'dashboard',
             rootId: 'dashBoardPage',
             canManage: @(shell.CanManage ? "true" : "false"),
-            me: { name: @Json.Serialize(shell.FullName), role: @Json.Serialize(shell.Role.ToString()) },
+            me: { id: @Json.Serialize(Model.CurrentUserId), name: @Json.Serialize(shell.FullName), role: @Json.Serialize(shell.Role.ToString()) },
             items: @Json.Serialize(annSeed)
         });
 
