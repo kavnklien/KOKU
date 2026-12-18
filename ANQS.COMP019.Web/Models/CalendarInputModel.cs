@@ -22,3 +22,18 @@ public class CalendarInputModel
     [MaxLength(255)]
     public string? Link { get; set; }
 }
+
+public class PersonalTaskInputModel
+{
+    [Required(ErrorMessage = "Title is required.")]
+    [MaxLength(120, ErrorMessage = "Title must be 120 characters or fewer.")]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    public string? CourseCode { get; set; }
+
+    public DateTimeOffset? DueAt { get; set; }
+
+    [MaxLength(500, ErrorMessage = "Notes must be 500 characters or fewer.")]
+    public string? Notes { get; set; }
+}

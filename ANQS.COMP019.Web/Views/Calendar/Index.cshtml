@@ -19,6 +19,7 @@
         instructor = s.Instructor,
         author = s.AuthorName,
         role = s.AuthorRole,
+        canManage = s.CanManage,
         notes = s.Notes
     }).ToList();
 
@@ -57,6 +58,7 @@
     {
         id = t.Id,
         toDoId = t.Id,
+        calendarId = t.CalendarId,
         missing = t.IsMissing,
         title = t.Title,
         courseCode = t.CourseCode,
@@ -68,7 +70,8 @@
         completed = t.IsCompleted,
         notes = t.Notes,
         author = t.AuthorName,
-        role = t.AuthorRole
+        role = t.AuthorRole,
+        canManage = t.CanManage
     }).ToList();
 }
 
@@ -556,6 +559,7 @@
         window.KokuCalendar.init({
             rootId: 'calPage',
             tokenUrl: @Json.Serialize(Url.Content("~/api/calendar/antiforgery")),
+            calendarApiUrl: @Json.Serialize(Url.Content("~/api/calendar")),
             tasksUrl: @Json.Serialize(Url.Content("~/api/todos/")),
             canManageClass: @(Model.CanManageClassItems ? "true" : "false"),
             me: { name: @Json.Serialize(Model.CurrentUserName), role: @Json.Serialize(Model.CurrentRoleLabel) },

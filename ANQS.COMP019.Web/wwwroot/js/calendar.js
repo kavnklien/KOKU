@@ -158,6 +158,33 @@
         return s === '24:00' ? '00:00' : s;
     }
 
+    function isoToManilaInputValue(iso) {
+        if (!iso) { return ''; }
+        var ymd = isoToYmd(iso);
+        var hm = isoToHm24(iso);
+        return (ymd && hm) ? (ymd + 'T' + hm) : '';
+    }
+
+    function parseManilaLocalToIso(raw) {
+        var s = String(raw || '').trim();
+        if (!s) { return ''; }
+        // Normalize datetime-local ("YYYY-MM-DDTHH:mm") explicitly as Asia/Manila (+08:00).
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) {
+            return new Date(s + ':00+08:00').toISOString();
+        }
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(s)) {
+            return new Date(s + '+08:00').toISOString();
+        }
+        var d = new Date(s);
+        return isNaN(d.getTime()) ? '' : d.toISOString();
+    }
+
+    function manilaDateTimeToIso(ymd, hhmm) {
+        var hm = String(hhmm || '09:00').trim();
+        if (hm.length === 5) { hm += ':00'; }
+        return new Date(String(ymd) + 'T' + hm + '+08:00').toISOString();
+    }
+
     function toLocalInputValue(date) {
         if (!date || isNaN(date.getTime())) { return ''; }
         return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) +
@@ -249,25 +276,117 @@
         var refNow = cfg.referenceNowIso ? new Date(cfg.referenceNowIso) : new Date(2026, 11, 18, 9, 0, 0);
         if (isNaN(refNow.getTime())) { refNow = new Date(); }
 
+        var TOKEN_URL = cfg.tokenUrl || '/api/calendar/antiforgery';
+        var CALENDAR_API_URL = String(cfg.calendarApiUrl || '/api/calendar').replace(/\/+$/, '');
+        var TODOS_API_URL = String(cfg.tasksUrl || '/api/todos/').replace(/\/+$/, '');
+        var SCHED_BODY_PREFIX = '<!--KOKU_SCHED_V1:';
+        var SCHED_BODY_SUFFIX = '-->';
+
         var schedule = Array.isArray(cfg.schedule) ? cfg.schedule.slice() : [];
         var exceptions = Array.isArray(cfg.exceptions) ? cfg.exceptions.slice() : [];
         var events = Array.isArray(cfg.events) ? cfg.events.slice() : [];
         var tasks = Array.isArray(cfg.tasks) ? cfg.tasks.slice() : [];
 
-        // RBAC ownership rules (mirrored server-side in Issue #15):
-        // - Student: read-only on classes; personal tasks only.
-        // - Officer: can override/cancel/restore single class sessions (This session only),
-        //   and can edit/delete entire weekly series or class deadlines ONLY if they created them (never Admin items).
+        async function fetchAntiforgery() {
+            var res = await fetch(TOKEN_URL, { cache: 'no-store', redirect: 'error' });
+            if (!res.ok) { throw new Error('Session verification failed. Please refresh the page.'); }
+            return await res.json();
+        }
+
+        async function apiPostJson(url, payload) {
+            var security = await fetchAntiforgery();
+            var headers = {};
+            headers[security.headerName] = security.requestToken;
+            if (payload !== undefined) { headers['Content-Type'] = 'application/json'; }
+            var res = await fetch(url, {
+                method: 'POST',
+                headers: headers,
+                body: payload !== undefined ? JSON.stringify(payload) : undefined,
+                redirect: 'error'
+            });
+            if (!res.ok) {
+                var errMsg = 'Could not save changes. Please try again.';
+                try {
+                    var errBody = await res.json();
+                    if (errBody && errBody.message) { errMsg = errBody.message; }
+                    else if (errBody && errBody.title) { errMsg = errBody.title; }
+                } catch (_) { }
+                throw new Error(errMsg);
+            }
+            if (res.status === 204) { return null; }
+            var txt = await res.text();
+            return txt ? JSON.parse(txt) : null;
+        }
+
+        function anchorYmdForDayKey(dayKey) {
+            var mon = mondayOfWeek(TODAY_DATE);
+            var idx = DAY_KEYS.indexOf(dayKey);
+            return toYmd(addDays(mon, idx >= 0 ? idx : 0));
+        }
+
+        function getSessionExceptions(sessionId) {
+            return exceptions.filter(function (ex) { return ex.scheduleEntryId === sessionId; });
+        }
+
+        function buildSchedulePayload(session, sessionExceptions) {
+            var anchorYmd = (session.recurrence === 'OneTime' && session.startDate)
+                ? session.startDate
+                : anchorYmdForDayKey(session.dayKey);
+            var meta = {
+                recurrence: session.recurrence || 'Weekly',
+                dayKey: session.dayKey || 'Mon',
+                startDate: session.recurrence === 'OneTime' ? (session.startDate || anchorYmd) : null,
+                startTime: session.startTime || '09:00',
+                endTime: session.endTime || '11:00',
+                modality: session.modality || 'F2F',
+                location: session.location || '',
+                instructor: session.instructor || '',
+                notes: session.notes || '',
+                exceptions: (sessionExceptions || []).map(function (ex) {
+                    return {
+                        id: ex.id || 0,
+                        scheduleEntryId: session.id || 0,
+                        originalDate: ex.originalDate,
+                        status: ex.status,
+                        newDate: ex.newDate || null,
+                        newStartTime: ex.newStartTime || null,
+                        newEndTime: ex.newEndTime || null,
+                        newModality: ex.newModality || null,
+                        newLocation: ex.newLocation !== undefined ? ex.newLocation : null,
+                        newInstructor: ex.newInstructor !== undefined ? ex.newInstructor : null,
+                        newNotes: ex.newNotes !== undefined ? ex.newNotes : null,
+                        reason: ex.reason || null,
+                        updatedByUserName: ex.updatedBy || ME.name,
+                        updatedAt: ex.updatedAt || new Date().toISOString()
+                    };
+                })
+            };
+            return {
+                title: session.courseTitle,
+                courseCode: (!session.courseCode || session.courseCode === 'General') ? null : session.courseCode,
+                startTime: manilaDateTimeToIso(anchorYmd, session.startTime || '09:00'),
+                endTime: manilaDateTimeToIso(anchorYmd, session.endTime || '11:00'),
+                body: SCHED_BODY_PREFIX + JSON.stringify(meta) + SCHED_BODY_SUFFIX
+            };
+        }
+
+        async function persistSession(session) {
+            var payload = buildSchedulePayload(session, getSessionExceptions(session.id));
+            return await apiPostJson(CALENDAR_API_URL + '/' + session.id + '/update', payload);
+        }
+
+        // RBAC ownership rules (enforced server-side by CalendarService & ToDoService):
+        // - Student: read-only on classes; full CRUD on own personal tasks.
+        // - Officer: full CRUD on own personal tasks + own non-Admin class deadlines & schedules.
         // - Admin: full control over all Class/Schedule items + own personal tasks.
         function isOwner(item) {
             return String(item.author || '').trim().toLowerCase() === String(ME.name).trim().toLowerCase();
         }
 
         function canManageTask(task) {
-            // The preview editor cannot change a persisted task or its shared deadline.
-            if (task && task.toDoId != null) { return false; }
             if (!task) { return false; }
-            if (task.scope === 'Personal') { return isOwner(task); }
+            if (typeof task.canManage === 'boolean') { return task.canManage; }
+            if (task.scope === 'Personal') { return true; }
             if (ME.role === 'Admin') { return true; }
             if (ME.role === 'Officer') {
                 return String(task.role || '').toLowerCase() !== 'admin' && isOwner(task);
@@ -275,12 +394,9 @@
             return false;
         }
 
-        function canOverrideSession(session) {
-            return !!(session && CAN_MANAGE_CLASS);
-        }
-
         function canManageSeries(session) {
             if (!session || !CAN_MANAGE_CLASS) { return false; }
+            if (typeof session.canManage === 'boolean') { return session.canManage; }
             if (ME.role === 'Admin') { return true; }
             if (ME.role === 'Officer') {
                 return String(session.role || '').toLowerCase() !== 'admin' && isOwner(session);
@@ -288,14 +404,12 @@
             return false;
         }
 
+        function canOverrideSession(session) {
+            return canManageSeries(session);
+        }
+
         function canRestoreException(session, ex) {
-            if (!session || !CAN_MANAGE_CLASS) { return false; }
-            if (ME.role === 'Admin') { return true; }
-            if (ME.role === 'Officer') {
-                if (canManageSeries(session)) { return true; }
-                return !!(ex && String(ex.updatedBy || '').trim().toLowerCase() === String(ME.name).trim().toLowerCase());
-            }
-            return false;
+            return canManageSeries(session);
         }
 
         var defaultView = window.innerWidth < 768 ? 'agenda' : 'month';
@@ -520,11 +634,21 @@
             function makeRestoreBtn(item) {
                 var btn = el('button', 'cal-cancelled-restore-btn', item.kind === 'cancelled' ? 'Restore' : 'Revert');
                 btn.type = 'button';
-                btn.addEventListener('click', function () {
-                    if (removeException(item.session.id, item.origDate)) {
+                btn.addEventListener('click', async function () {
+                    btn.disabled = true;
+                    var prevExceptions = exceptions.slice();
+                    if (!removeException(item.session.id, item.origDate)) { btn.disabled = false; return; }
+                    try {
+                        await persistSession(item.session);
                         renderAll();
                         toast(item.kind === 'cancelled' ? 'Class session restored.' : 'Reverted to weekly default.');
                         if (typeof onRestored === 'function') { onRestored(); }
+                    } catch (err) {
+                        exceptions = prevExceptions;
+                        renderAll();
+                        toast((err && err.message) || 'Could not restore class session.', true);
+                    } finally {
+                        btn.disabled = false;
                     }
                 });
                 return btn;
@@ -1686,11 +1810,22 @@
                     restBtn.type = 'button';
                     restBtn.appendChild(ico('restore'));
                     restBtn.appendChild(el('span', null, isCancelled ? 'Restore Class' : 'Revert to Weekly Default'));
-                    restBtn.addEventListener('click', function () {
+                    restBtn.addEventListener('click', async function () {
+                        restBtn.disabled = true;
+                        var prevExceptions = exceptions.slice();
                         removeException(s.id, useOrig);
-                        renderAll();
-                        closeOverlay();
-                        toast(isCancelled ? 'Class session restored.' : 'Reverted to weekly default.');
+                        try {
+                            await persistSession(s);
+                            renderAll();
+                            closeOverlay();
+                            toast(isCancelled ? 'Class session restored.' : 'Reverted to weekly default.');
+                        } catch (err) {
+                            exceptions = prevExceptions;
+                            renderAll();
+                            toast((err && err.message) || 'Could not restore class session.', true);
+                        } finally {
+                            restBtn.disabled = false;
+                        }
                     });
                     footEl.appendChild(restBtn);
                 }
@@ -2065,7 +2200,7 @@
             }
             fTitle.value = task.title;
             fCourse.value = task.courseCode;
-            fDueAt.value = toLocalInputValue(new Date(task.dueAt));
+            fDueAt.value = task.dueAt ? isoToManilaInputValue(task.dueAt) : '';
             if (fUrgent) { fUrgent.checked = !!task.urgent; }
             fNotes.value = task.notes || '';
             updateCounters();
@@ -2190,9 +2325,10 @@
             return ok;
         }
 
-        function onFormSubmit(e) {
+        async function onFormSubmit(e) {
             e.preventDefault();
             if (!validateForm()) { return; }
+            if (formSubmit && formSubmit.disabled) { return; }
 
             var type = selectedItemType();
             if ((type === 'Class' || type === 'Schedule') && !CAN_MANAGE_CLASS) { type = 'Personal'; }
@@ -2201,117 +2337,226 @@
             var course = fCourse.value;
             var notes = fNotes.value.trim();
 
-            if (type === 'Schedule') {
-                var startTime = fStartTime.value.trim();
-                var endTime = fEndTime.value.trim();
-                var location = fLocation.value.trim();
-                var instructor = fInstructor.value.trim();
-                var modality = selectedModality();
+            if (formSubmit) { formSubmit.disabled = true; }
 
-                if (editingId && editingKind === 'schedule') {
-                    var exS = findSession(editingId);
-                    if (!exS || !canOverrideSession(exS)) { closeOverlay(); return; }
+            try {
+                if (type === 'Schedule') {
+                    var startTime = fStartTime.value.trim();
+                    var endTime = fEndTime.value.trim();
+                    var location = fLocation.value.trim();
+                    var instructor = fInstructor.value.trim();
+                    var modality = selectedModality();
 
-                    if (editingIsRecurring && selectedEditScope() === 'Single') {
-                        var newDate = fStartDate.value.trim() || editingOrigDate;
-                        var reason = fReason ? fReason.value.trim() : '';
-                        upsertException({
-                            scheduleEntryId: exS.id,
-                            originalDate: editingOrigDate,
-                            status: 'Modified',
-                            newDate: newDate,
-                            newStartTime: startTime,
-                            newEndTime: endTime,
-                            newModality: modality,
-                            newLocation: location,
-                            newInstructor: instructor,
-                            newNotes: notes,
-                            reason: reason,
-                            updatedBy: ME.name,
-                            updatedAt: new Date().toISOString()
-                        });
-                        toast(newDate !== editingOrigDate
-                            ? 'Class moved to ' + fmtMonthDay(newDate) + '.'
-                            : 'Session updated for ' + fmtMonthDay(editingOrigDate) + '.');
+                    if (editingId && editingKind === 'schedule') {
+                        var exS = findSession(editingId);
+                        if (!exS || !canOverrideSession(exS)) { closeOverlay(); return; }
+
+                        if (editingIsRecurring && selectedEditScope() === 'Single') {
+                            var newDate = fStartDate.value.trim() || editingOrigDate;
+                            var reason = fReason ? fReason.value.trim() : '';
+                            var prevExceptions = exceptions.slice();
+                            upsertException({
+                                scheduleEntryId: exS.id,
+                                originalDate: editingOrigDate,
+                                status: 'Modified',
+                                newDate: newDate,
+                                newStartTime: startTime,
+                                newEndTime: endTime,
+                                newModality: modality,
+                                newLocation: location,
+                                newInstructor: instructor,
+                                newNotes: notes,
+                                reason: reason,
+                                updatedBy: ME.name,
+                                updatedAt: new Date().toISOString()
+                            });
+                            try {
+                                await persistSession(exS);
+                            } catch (err) {
+                                exceptions = prevExceptions;
+                                throw err;
+                            }
+                            toast(newDate !== editingOrigDate
+                                ? 'Class moved to ' + fmtMonthDay(newDate) + '.'
+                                : 'Session updated for ' + fmtMonthDay(editingOrigDate) + '.');
+                        } else {
+                            if (!canManageSeries(exS)) { closeOverlay(); return; }
+                            var recurrence = fRecurrence.value || 'Weekly';
+                            var startDate = recurrence === 'OneTime' ? fStartDate.value.trim() : null;
+                            var dayKey = recurrence === 'OneTime' && startDate ? dayKeyOf(fromYmd(startDate)) : fDay.value;
+                            var updatedSession = {
+                                id: exS.id,
+                                courseCode: course,
+                                courseTitle: title,
+                                recurrence: recurrence,
+                                startDate: startDate,
+                                endDate: startDate,
+                                dayKey: dayKey,
+                                dayLabel: DAY_FULL[dayKey] || dayKey,
+                                startTime: startTime,
+                                endTime: endTime,
+                                isAllDay: false,
+                                location: location,
+                                modality: modality,
+                                instructor: instructor,
+                                author: exS.author,
+                                role: exS.role,
+                                canManage: exS.canManage,
+                                notes: notes
+                            };
+                            await persistSession(updatedSession);
+                            Object.assign(exS, updatedSession);
+                            toast(recurrence === 'OneTime' ? 'Schedule entry updated.' : 'Weekly schedule updated.');
+                        }
                     } else {
-                        if (!canManageSeries(exS)) { closeOverlay(); return; }
-                        var recurrence = fRecurrence.value || 'Weekly';
-                        var startDate = recurrence === 'OneTime' ? fStartDate.value.trim() : null;
-                        var dayKey = recurrence === 'OneTime' && startDate ? dayKeyOf(fromYmd(startDate)) : fDay.value;
-                        exS.courseCode = course;
-                        exS.courseTitle = title;
-                        exS.recurrence = recurrence;
-                        exS.startDate = startDate;
-                        exS.dayKey = dayKey;
-                        exS.dayLabel = DAY_FULL[dayKey] || dayKey;
-                        exS.startTime = startTime;
-                        exS.endTime = endTime;
-                        exS.location = location;
-                        exS.modality = modality;
-                        exS.instructor = instructor;
-                        exS.notes = notes;
-                        toast('Weekly schedule updated.');
+                        var newRec = fRecurrence.value || 'Weekly';
+                        var newStartDate = newRec === 'OneTime' ? fStartDate.value.trim() : null;
+                        var newDayKey = newRec === 'OneTime' && newStartDate ? dayKeyOf(fromYmd(newStartDate)) : fDay.value;
+                        var draftSession = {
+                            id: 0,
+                            courseCode: course,
+                            courseTitle: title,
+                            dayKey: newDayKey,
+                            dayLabel: DAY_FULL[newDayKey] || newDayKey,
+                            startTime: startTime,
+                            endTime: endTime,
+                            recurrence: newRec,
+                            startDate: newStartDate,
+                            endDate: newStartDate,
+                            isAllDay: false,
+                            location: location,
+                            modality: modality,
+                            instructor: instructor,
+                            author: ME.name,
+                            role: ME.role,
+                            canManage: true,
+                            notes: notes
+                        };
+                        var createdSched = await apiPostJson(CALENDAR_API_URL, buildSchedulePayload(draftSession, []));
+                        draftSession.id = createdSched.calendarID;
+                        draftSession.courseCode = createdSched.courseCode || 'General';
+                        schedule.push(draftSession);
+                        toast('Schedule entry saved.');
                     }
                 } else {
-                    var newRec = fRecurrence.value || 'Weekly';
-                    var newStartDate = newRec === 'OneTime' ? fStartDate.value.trim() : null;
-                    var newDayKey = newRec === 'OneTime' && newStartDate ? dayKeyOf(fromYmd(newStartDate)) : fDay.value;
-                    schedule.push({
-                        id: nextId(schedule),
-                        courseCode: course,
-                        courseTitle: title,
-                        dayKey: newDayKey,
-                        dayLabel: DAY_FULL[newDayKey] || newDayKey,
-                        startTime: startTime,
-                        endTime: endTime,
-                        recurrence: newRec,
-                        startDate: newStartDate,
-                        endDate: newStartDate,
-                        isAllDay: false,
-                        location: location,
-                        modality: modality,
-                        instructor: instructor,
-                        author: ME.name,
-                        role: ME.role,
-                        notes: notes
-                    });
-                    toast('Preview only. This entry will disappear on refresh.');
-                }
-            } else {
-                var dueIso = new Date(fDueAt.value.trim()).toISOString();
-                var scope = type === 'Class' ? 'Class' : 'Personal';
-                var urgent = scope === 'Class' && fUrgent ? !!fUrgent.checked : false;
+                    var dueIso = parseManilaLocalToIso(fDueAt.value.trim());
+                    var scope = type === 'Class' ? 'Class' : 'Personal';
+                    var urgent = scope === 'Class' && fUrgent ? !!fUrgent.checked : false;
+                    var apiCourse = (!course || course === 'General') ? null : course;
 
-                if (editingId && editingKind === 'task') {
-                    var exT = findTask(editingId);
-                    if (!exT || !canManageTask(exT)) { closeOverlay(); return; }
-                    exT.title = title;
-                    exT.courseCode = course;
-                    exT.dueAt = dueIso;
-                    exT.urgent = urgent;
-                    exT.notes = notes;
-                    toast('Task updated.');
-                } else {
-                    tasks.push({
-                        id: nextId(tasks),
-                        title: title,
-                        courseCode: course,
-                        scope: scope,
-                        dueAt: dueIso,
-                        endDate: null,
-                        isAllDay: false,
-                        urgent: urgent,
-                        completed: false,
-                        notes: notes,
-                        author: ME.name,
-                        role: ME.role
-                    });
-                    toast('Preview only. This item will disappear on refresh.');
+                    if (editingId && editingKind === 'task') {
+                        var exT = findTask(editingId);
+                        if (!exT || !canManageTask(exT)) { closeOverlay(); return; }
+
+                        if (exT.scope === 'Personal') {
+                            var updatedPersonal = await apiPostJson(TODOS_API_URL + '/' + exT.toDoId + '/update', {
+                                title: title,
+                                courseCode: apiCourse,
+                                dueAt: dueIso,
+                                notes: notes || null
+                            });
+                            exT.title = updatedPersonal.title || title;
+                            exT.courseCode = updatedPersonal.courseCode || 'General';
+                            exT.dueAt = updatedPersonal.deadline || dueIso;
+                            exT.notes = updatedPersonal.notes || notes;
+                            exT.completed = updatedPersonal.status === 'Completed';
+                            exT.missing = updatedPersonal.status === 'Missing';
+                            toast('Personal task updated.');
+                        } else if (exT.calendarId) {
+                            var updatedCal = await apiPostJson(CALENDAR_API_URL + '/' + exT.calendarId + '/update', {
+                                title: title,
+                                courseCode: apiCourse,
+                                deadline: dueIso,
+                                body: notes || null
+                            });
+                            exT.title = updatedCal.title || title;
+                            exT.courseCode = updatedCal.courseCode || 'General';
+                            exT.dueAt = updatedCal.deadline || dueIso;
+                            exT.urgent = urgent;
+                            exT.notes = updatedCal.body || notes;
+                            exT.missing = !exT.completed && Date.parse(exT.dueAt) <= currentNow().getTime();
+                            toast('Class deadline updated.');
+                        }
+                    } else if (scope === 'Class') {
+                        var createdCal = await apiPostJson(CALENDAR_API_URL, {
+                            title: title,
+                            courseCode: apiCourse,
+                            deadline: dueIso,
+                            body: notes || null
+                        });
+                        await apiPostJson(CALENDAR_API_URL + '/' + createdCal.calendarID + '/assign-tasks');
+
+                        var matchedToDo = null;
+                        var freshRes = await fetch(TODOS_API_URL, { cache: 'no-store', redirect: 'error' });
+                        if (freshRes.ok) {
+                            var freshTasks = await freshRes.json();
+                            if (Array.isArray(freshTasks)) {
+                                for (var fi = 0; fi < freshTasks.length; fi++) {
+                                    if (freshTasks[fi].calendarID === createdCal.calendarID) {
+                                        matchedToDo = freshTasks[fi];
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (matchedToDo) {
+                            tasks.push({
+                                id: matchedToDo.toDoID,
+                                toDoId: matchedToDo.toDoID,
+                                calendarId: createdCal.calendarID,
+                                title: matchedToDo.title || title,
+                                courseCode: matchedToDo.courseCode || 'General',
+                                scope: 'Class',
+                                dueAt: matchedToDo.deadline || dueIso,
+                                endDate: null,
+                                isAllDay: false,
+                                urgent: urgent,
+                                completed: matchedToDo.status === 'Completed',
+                                missing: matchedToDo.status === 'Missing',
+                                notes: matchedToDo.notes || notes,
+                                author: ME.name,
+                                role: ME.role,
+                                canManage: true
+                            });
+                        }
+                        toast('Class deadline saved and synced.');
+                    } else {
+                        var createdPersonal = await apiPostJson(TODOS_API_URL, {
+                            title: title,
+                            courseCode: apiCourse,
+                            dueAt: dueIso,
+                            notes: notes || null
+                        });
+                        tasks.push({
+                            id: createdPersonal.toDoID,
+                            toDoId: createdPersonal.toDoID,
+                            calendarId: createdPersonal.calendarID || null,
+                            title: createdPersonal.title || title,
+                            courseCode: createdPersonal.courseCode || 'General',
+                            scope: 'Personal',
+                            dueAt: createdPersonal.deadline || dueIso,
+                            endDate: null,
+                            isAllDay: false,
+                            urgent: false,
+                            completed: createdPersonal.status === 'Completed',
+                            missing: createdPersonal.status === 'Missing',
+                            notes: createdPersonal.notes || notes,
+                            author: ME.name,
+                            role: ME.role,
+                            canManage: true
+                        });
+                        toast('Personal task saved.');
+                    }
                 }
+
+                renderAll();
+                closeOverlay();
+            } catch (err) {
+                toast((err && err.message) || 'Could not save changes. Please try again.', true);
+            } finally {
+                if (formSubmit) { formSubmit.disabled = false; }
             }
-
-            renderAll();
-            closeOverlay();
         }
 
         // ---- 2-Choice Cancel / Remove Recurring Class Modal ----
@@ -2418,9 +2663,21 @@
                 var kind = restBtn.getAttribute('data-cal-restore-kind') || 'cancelled';
                 var sObj = findSession(sId);
                 var exObj = findException(sId, orig);
-                if (sObj && canRestoreException(sObj, exObj) && removeException(sId, orig)) {
-                    renderAll();
-                    toast(kind === 'cancelled' ? 'Class session restored.' : 'Reverted to weekly default.');
+                if (sObj && canRestoreException(sObj, exObj)) {
+                    restBtn.disabled = true;
+                    var prevEx = exceptions.slice();
+                    if (removeException(sId, orig)) {
+                        persistSession(sObj).then(function () {
+                            renderAll();
+                            toast(kind === 'cancelled' ? 'Class session restored.' : 'Reverted to weekly default.');
+                        }).catch(function (err) {
+                            exceptions = prevEx;
+                            renderAll();
+                            toast((err && err.message) || 'Could not restore class session.', true);
+                        });
+                    } else {
+                        restBtn.disabled = false;
+                    }
                 }
                 return;
             }
@@ -2561,69 +2818,96 @@
             });
             var cancelConfirm = $('calCancelConfirmBtn');
             if (cancelConfirm) {
-                cancelConfirm.addEventListener('click', function () {
-                    if (!cancelTarget) { closeOverlay(); return; }
+                cancelConfirm.addEventListener('click', async function () {
+                    if (!cancelTarget || cancelConfirm.disabled) { closeOverlay(); return; }
                     var checked = cancelOv.querySelector('input[name="CancelScope"]:checked');
                     var isAll = checked && checked.value === 'All';
                     var s = cancelTarget.session;
                     var orig = cancelTarget.origDate;
 
-                    if (isAll) {
-                        if (canManageSeries(s)) {
-                            schedule = schedule.filter(function (x) { return x.id !== s.id; });
-                            exceptions = exceptions.filter(function (ex) { return ex.scheduleEntryId !== s.id; });
-                            toast('Weekly class series deleted.');
+                    cancelConfirm.disabled = true;
+                    try {
+                        if (isAll) {
+                            if (canManageSeries(s)) {
+                                await apiPostJson(CALENDAR_API_URL + '/' + s.id + '/archive');
+                                schedule = schedule.filter(function (x) { return x.id !== s.id; });
+                                exceptions = exceptions.filter(function (ex) { return ex.scheduleEntryId !== s.id; });
+                                toast('Weekly class series deleted.');
+                            }
+                        } else if (canOverrideSession(s)) {
+                            var reasonEl = $('calCancelReason');
+                            var reason = reasonEl ? reasonEl.value.trim() : '';
+                            var prevExceptions = exceptions.slice();
+                            upsertException({
+                                scheduleEntryId: s.id,
+                                originalDate: orig,
+                                status: 'Cancelled',
+                                newDate: null,
+                                newStartTime: null,
+                                newEndTime: null,
+                                newModality: null,
+                                newLocation: null,
+                                newInstructor: null,
+                                newNotes: null,
+                                reason: reason,
+                                updatedBy: ME.name,
+                                updatedAt: new Date().toISOString()
+                            });
+                            try {
+                                await persistSession(s);
+                            } catch (err) {
+                                exceptions = prevExceptions;
+                                throw err;
+                            }
+                            toast('Class cancelled for ' + fmtMonthDay(orig) + '.');
                         }
-                    } else if (canOverrideSession(s)) {
-                        var reasonEl = $('calCancelReason');
-                        var reason = reasonEl ? reasonEl.value.trim() : '';
-                        upsertException({
-                            scheduleEntryId: s.id,
-                            originalDate: orig,
-                            status: 'Cancelled',
-                            newDate: null,
-                            newStartTime: null,
-                            newEndTime: null,
-                            newModality: null,
-                            newLocation: null,
-                            newInstructor: null,
-                            newNotes: null,
-                            reason: reason,
-                            updatedBy: ME.name,
-                            updatedAt: new Date().toISOString()
-                        });
-                        toast('Class cancelled for ' + fmtMonthDay(orig) + '.');
-                    }
 
-                    cancelTarget = null;
-                    renderAll();
-                    closeOverlay();
+                        cancelTarget = null;
+                        renderAll();
+                        closeOverlay();
+                    } catch (err) {
+                        toast((err && err.message) || 'Could not update class schedule.', true);
+                    } finally {
+                        cancelConfirm.disabled = false;
+                    }
                 });
             }
         }
 
         var delConfirm = $('calDeleteConfirm');
         if (delConfirm) {
-            delConfirm.addEventListener('click', function () {
-                if (deleteTarget) {
+            delConfirm.addEventListener('click', async function () {
+                if (!deleteTarget || delConfirm.disabled) { closeOverlay(); return; }
+                delConfirm.disabled = true;
+                try {
                     if (deleteTarget.kind === 'task') {
                         var t = findTask(deleteTarget.id);
                         if (t && canManageTask(t)) {
+                            if (t.scope === 'Personal') {
+                                await apiPostJson(TODOS_API_URL + '/' + t.toDoId + '/delete');
+                            } else if (t.calendarId) {
+                                await apiPostJson(CALENDAR_API_URL + '/' + t.calendarId + '/archive');
+                            }
                             tasks = tasks.filter(function (x) { return x.id !== deleteTarget.id; });
                             toast('Task deleted.');
                         }
                     } else if (deleteTarget.kind === 'schedule') {
                         var s = findSession(deleteTarget.id);
                         if (s && canManageSeries(s)) {
+                            await apiPostJson(CALENDAR_API_URL + '/' + s.id + '/archive');
                             schedule = schedule.filter(function (x) { return x.id !== deleteTarget.id; });
                             exceptions = exceptions.filter(function (ex) { return ex.scheduleEntryId !== deleteTarget.id; });
-                            toast('Class series deleted.');
+                            toast('Schedule entry deleted.');
                         }
                     }
                     deleteTarget = null;
+                    renderAll();
+                    closeOverlay();
+                } catch (err) {
+                    toast((err && err.message) || 'Could not delete item.', true);
+                } finally {
+                    delConfirm.disabled = false;
                 }
-                renderAll();
-                closeOverlay();
             });
         }
 

@@ -25,6 +25,9 @@ public class CalendarPageTests
         }
 
         public Task<ToDo?> GetMyTaskAsync(int id, string userId) => throw new NotSupportedException();
+        public Task<ToDo> CreatePersonalAsync(PersonalTaskInputModel model, string userId) => throw new NotSupportedException();
+        public Task<ToDo?> UpdatePersonalAsync(int toDoId, PersonalTaskInputModel model, string userId) => throw new NotSupportedException();
+        public Task<bool> DeletePersonalAsync(int toDoId, string userId) => throw new NotSupportedException();
         public Task<bool> ReopenAsync(int id, string userId) => throw new NotSupportedException();
         public Task<bool> CompleteAsync(int id, string userId) => throw new NotSupportedException();
         public Task<int> AssignCalendarTasksAsync(int id, string userId) => throw new NotSupportedException();

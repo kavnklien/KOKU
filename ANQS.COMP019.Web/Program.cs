@@ -79,6 +79,7 @@ builder.Services.AddScoped<ICalendarService, CalendarService>();
 builder.Services.AddScoped<IToDoService, ToDoService>();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IUserShellService, UserShellService>();
 builder.Services.AddScoped<ISubjectService, SubjectService>();
