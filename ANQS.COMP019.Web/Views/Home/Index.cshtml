@@ -100,7 +100,16 @@
         <a class="kpi" href="/Calendar">
             <div class="kpi-body">
                 <p class="kpi-label"><span class="dot dot--amber" aria-hidden="true"></span>Tasks &amp; Deadlines</p>
-                <p class="kpi-value"><span id="kpiPending">@Model.PendingTaskCount</span> Pending@if (Model.MissingTaskCount > 0) {<text> <span class="sep" aria-hidden="true">·</span> <span id="kpiMissing">@Model.MissingTaskCount</span> Missing</text>} <span class="sep" aria-hidden="true">·</span> <span id="kpiDone">@Model.CompletedTaskCount</span> Completed</p>
+                <p class="kpi-value">
+                    <span id="kpiPending">@Model.PendingTaskCount</span> Pending
+                    @if (Model.MissingTaskCount > 0)
+                    {
+                        <span class="sep" aria-hidden="true">·</span>
+                        <span id="kpiMissing">@Model.MissingTaskCount</span><text> Missing</text>
+                    }
+                    <span class="sep" aria-hidden="true">·</span>
+                    <span id="kpiDone">@Model.CompletedTaskCount</span> Completed
+                </p>
                 <p class="kpi-sub">Synced with your enrolled subjects</p>
                 <span class="kpi-cue">Open tasks
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -201,7 +210,14 @@
                 {
                     <div class="panel-sub">
                         <span>Personal progress checklist</span>
-                        <span class="count-pill" aria-live="polite"><span id="deadlineCount">@Model.PendingTaskCount</span> Pending@if (Model.MissingTaskCount > 0) {<text> · <span id="deadlineMissing">@Model.MissingTaskCount</span> Missing</text>}<span id="deadlineDoneWrap" hidden="@(doneInList == 0)"> · <span id="deadlineDone">@doneInList</span> Done</span></span>
+                        <span class="count-pill" aria-live="polite">
+                            <span id="deadlineCount">@Model.PendingTaskCount</span> Pending
+                            @if (Model.MissingTaskCount > 0)
+                            {
+                                <text> · </text><span id="deadlineMissing">@Model.MissingTaskCount</span><text> Missing</text>
+                            }
+                            <span id="deadlineDoneWrap" hidden="@(doneInList == 0)"> · <span id="deadlineDone">@doneInList</span> Done</span>
+                        </span>
                     </div>
                     <ul class="deadlines">
                         @foreach (var d in Model.Deadlines)
@@ -279,7 +295,7 @@
                                         }
                                     </div>
                                     <div class="slot-title">@s.Title</div>
-                                    <div class="slot-meta">@s.Room · @s.Instructor</div>
+                                    <div class="slot-meta">@(string.IsNullOrWhiteSpace(s.Instructor) ? s.Room : $"{s.Room} · {s.Instructor}")</div>
                                     @if (!string.IsNullOrWhiteSpace(s.StatusNote))
                                     {
                                         <div class="slot-note">@s.StatusNote</div>

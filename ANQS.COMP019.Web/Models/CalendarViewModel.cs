@@ -68,6 +68,9 @@ public sealed class CalendarViewModel
     /// <summary>Live course codes from KokuDb.Subjects prefixed with "General".</summary>
     public IReadOnlyList<string> AvailableSubjects { get; set; } = new[] { "General" };
 
+    /// <summary>Optional assigned instructor/professor per active course code for authenticated form auto-fill.</summary>
+    public Dictionary<string, string> SubjectInstructors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public bool HasCatalogCourses => AvailableSubjects.Count > 1;
 
     public List<CalendarClassSession> Schedule { get; set; } = new();
