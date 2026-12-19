@@ -80,17 +80,71 @@ public class AccountService(
             })
             .ToListAsync();
 
+    public static bool CanReRegisterAccount(ApplicationUser? user) =>
+        user is not null &&
+        !user.IsApproved &&
+        (string.Equals(user.AccountStatus, "REMOVED", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(user.AccountStatus, "REJECTED", StringComparison.OrdinalIgnoreCase));
+
+    public static void ResetUserForReRegistration(
+        ApplicationUser user,
+        RegisterViewModel model,
+        string studentId,
+        string newPasswordHash)
+    {
+        user.StudentID = studentId;
+        user.FirstName = model.FirstName;
+        user.LastName = model.LastName;
+        user.EnrollmentStatus = model.EnrollmentStatus;
+        user.IsApproved = false;
+        user.AccountStatus = "PENDING";
+        user.MustChangePassword = false;
+        user.OfficerPosition = null;
+        user.PendingStudentNumber = null;
+        user.PendingStudentNumberRequestedAt = null;
+        user.PendingPasswordHash = null;
+        user.PendingPasswordRequestedAt = null;
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+        user.PasswordHash = newPasswordHash;
+    }
+
     public async Task<RegisterResult> RegisterAsync(RegisterViewModel model)
     {
         var studentId = model.StudentNumber;
-        var exists = await userManager.Users.AnyAsync(u => u.StudentID == studentId);
+        var normalizedStudentId = userManager.NormalizeName(studentId);
+        var existingUser = await userManager.Users
+            .FirstOrDefaultAsync(u =>
+                u.StudentID == studentId ||
+                (normalizedStudentId != null && u.NormalizedUserName == normalizedStudentId));
 
-        if (exists)
+        var pendingSnClaim = await userManager.Users
+            .AsNoTracking()
+            .AnyAsync(u =>
+                (existingUser == null || u.Id != existingUser.Id) &&
+                u.PendingStudentNumber == studentId &&
+                u.AccountStatus != "REMOVED" &&
+                u.AccountStatus != "REJECTED");
+
+        if (pendingSnClaim)
         {
             return new RegisterResult(
                 Succeeded: false,
                 DuplicateField: nameof(RegisterViewModel.StudentNumber),
                 Errors: ["This Student Number is already registered."]);
+        }
+
+        if (existingUser is not null)
+        {
+            var canRecycle = CanReRegisterAccount(existingUser) &&
+                             !await userManager.IsInRoleAsync(existingUser, Roles.Admin);
+            if (!canRecycle)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    DuplicateField: nameof(RegisterViewModel.StudentNumber),
+                    Errors: ["This Student Number is already registered."]);
+            }
         }
 
         var availableSubjects = await dbContext.Subjects
@@ -126,6 +180,11 @@ public class AccountService(
                     DuplicateField: nameof(RegisterViewModel.SelectedSubjects),
                     Errors: ["One or more selected subjects are not valid."]);
             }
+        }
+
+        if (existingUser is not null)
+        {
+            return await ReRegisterRemovedUserAsync(existingUser, model, studentId, availableSubjects);
         }
 
         // ASP.NET Identity requires a unique non-empty UserName; default to StudentID until customized later.
@@ -200,6 +259,127 @@ public class AccountService(
             await userManager.DeleteAsync(user);
             throw;
         }
+    }
+
+    private async Task<RegisterResult> ReRegisterRemovedUserAsync(
+        ApplicationUser existingUser,
+        RegisterViewModel model,
+        string studentId,
+        IReadOnlyList<string> availableSubjects)
+    {
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(userManager, existingUser, model.Password);
+            if (!validation.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    DuplicateField: nameof(RegisterViewModel.Password),
+                    Errors: validation.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        if (!await roleManager.RoleExistsAsync(Roles.Student))
+        {
+            var createRoleResult = await roleManager.CreateAsync(new IdentityRole(Roles.Student));
+            if (!createRoleResult.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    Errors: createRoleResult.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        // Clear any stale non-Student roles (e.g., former Officer role) and custom claims.
+        var existingRoles = await userManager.GetRolesAsync(existingUser);
+        var rolesToRemove = existingRoles
+            .Where(r => !string.Equals(r, Roles.Student, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (rolesToRemove.Count > 0)
+        {
+            var removeRolesResult = await userManager.RemoveFromRolesAsync(existingUser, rolesToRemove);
+            if (!removeRolesResult.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    Errors: removeRolesResult.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        if (!existingRoles.Contains(Roles.Student, StringComparer.OrdinalIgnoreCase))
+        {
+            var addStudentResult = await userManager.AddToRoleAsync(existingUser, Roles.Student);
+            if (!addStudentResult.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    Errors: addStudentResult.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        var existingClaims = await userManager.GetClaimsAsync(existingUser);
+        if (existingClaims.Count > 0)
+        {
+            var removeClaimsResult = await userManager.RemoveClaimsAsync(existingUser, existingClaims);
+            if (!removeClaimsResult.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    Errors: removeClaimsResult.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        if (!string.Equals(existingUser.UserName, studentId, StringComparison.Ordinal))
+        {
+            var setNameResult = await userManager.SetUserNameAsync(existingUser, studentId);
+            if (!setNameResult.Succeeded)
+            {
+                return new RegisterResult(
+                    Succeeded: false,
+                    Errors: setNameResult.Errors.Select(e => e.Description).ToList());
+            }
+        }
+
+        // Reset into a fresh PENDING registration requiring Class President approval.
+        var newPasswordHash = userManager.PasswordHasher.HashPassword(existingUser, model.Password);
+        ResetUserForReRegistration(existingUser, model, studentId, newPasswordHash);
+
+        var updateResult = await userManager.UpdateAsync(existingUser);
+        if (!updateResult.Succeeded)
+        {
+            return new RegisterResult(
+                Succeeded: false,
+                Errors: updateResult.Errors.Select(e => e.Description).ToList());
+        }
+
+        await userManager.UpdateSecurityStampAsync(existingUser);
+
+        // Replace old enrollments cleanly (save removals first so unique (UserId, CourseCode) never collides).
+        var oldEnrollments = await dbContext.StudentSubjects
+            .Where(ss => ss.UserId == existingUser.Id)
+            .ToListAsync();
+        if (oldEnrollments.Count > 0)
+        {
+            dbContext.StudentSubjects.RemoveRange(oldEnrollments);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var enrolledCodes = ResolveEnrolledSubjects(model, availableSubjects);
+        if (enrolledCodes.Count > 0)
+        {
+            foreach (var code in enrolledCodes)
+            {
+                dbContext.StudentSubjects.Add(new StudentSubject
+                {
+                    UserId = existingUser.Id,
+                    CourseCode = code
+                });
+            }
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        return new RegisterResult(Succeeded: true);
     }
 
     public async Task<ChangePasswordResult> ChangePasswordAsync(

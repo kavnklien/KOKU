@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ANQS.COMP019.Web.Models;
+using ANQS.COMP019.Web.Models.Entities;
 using ANQS.COMP019.Web.Services;
 
 namespace ANQS.COMP019.Tests;
@@ -93,5 +94,82 @@ public class RegistrationAndTimeTests
         // Assert
         Assert.That(utcResult.Kind, Is.EqualTo(DateTimeKind.Utc));
         Assert.That(utcResult, Is.EqualTo(new DateTime(2026, 12, 18, 9, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [TestCase("REMOVED", false, true)]
+    [TestCase("removed", false, true)]
+    [TestCase("REJECTED", false, true)]
+    [TestCase("ACTIVE", true, false)]
+    [TestCase("PENDING", false, false)]
+    [TestCase("REMOVED", true, false)]
+    public void CanReRegisterAccount_AllowsOnlyUnapprovedRemovedOrRejectedUsers(
+        string status,
+        bool isApproved,
+        bool expected)
+    {
+        // Arrange
+        var user = new ApplicationUser
+        {
+            StudentID = "0000-00009-MN-0",
+            AccountStatus = status,
+            IsApproved = isApproved
+        };
+
+        // Act
+        var allowed = AccountService.CanReRegisterAccount(user);
+
+        // Assert
+        Assert.That(allowed, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ResetUserForReRegistration_ClearsPreviousStateAndRequiresFreshAdminApproval()
+    {
+        // Arrange
+        var removedUser = new ApplicationUser
+        {
+            StudentID = "0000-00009-MN-0",
+            FirstName = "Old",
+            LastName = "Name",
+            EnrollmentStatus = RegisterViewModel.Regular,
+            AccountStatus = "REMOVED",
+            IsApproved = false,
+            MustChangePassword = true,
+            OfficerPosition = "Secretary",
+            PendingStudentNumber = "0000-00010-MN-0",
+            PendingStudentNumberRequestedAt = DateTimeOffset.UtcNow.AddDays(-2),
+            PendingPasswordHash = "stale-hash",
+            PendingPasswordRequestedAt = DateTimeOffset.UtcNow.AddDays(-1),
+            LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(5),
+            AccessFailedCount = 4,
+            PasswordHash = "old-hash"
+        };
+
+        var model = new RegisterViewModel
+        {
+            FirstName = "Sample",
+            LastName = "Returning",
+            StudentNumber = "0000-00009-MN-0",
+            EnrollmentStatus = RegisterViewModel.Irregular
+        };
+
+        // Act
+        AccountService.ResetUserForReRegistration(removedUser, model, model.StudentNumber, "fresh-hash");
+
+        // Assert
+        Assert.That(removedUser.AccountStatus, Is.EqualTo("PENDING"));
+        Assert.That(removedUser.IsApproved, Is.False);
+        Assert.That(removedUser.FirstName, Is.EqualTo("Sample"));
+        Assert.That(removedUser.LastName, Is.EqualTo("Returning"));
+        Assert.That(removedUser.EnrollmentStatus, Is.EqualTo(RegisterViewModel.Irregular));
+        Assert.That(removedUser.MustChangePassword, Is.False);
+        Assert.That(removedUser.OfficerPosition, Is.Null);
+        Assert.That(removedUser.PendingStudentNumber, Is.Null);
+        Assert.That(removedUser.PendingStudentNumberRequestedAt, Is.Null);
+        Assert.That(removedUser.PendingPasswordHash, Is.Null);
+        Assert.That(removedUser.PendingPasswordRequestedAt, Is.Null);
+        Assert.That(removedUser.LockoutEnd, Is.Null);
+        Assert.That(removedUser.AccessFailedCount, Is.Zero);
+        Assert.That(removedUser.PasswordHash, Is.EqualTo("fresh-hash"));
     }
 }

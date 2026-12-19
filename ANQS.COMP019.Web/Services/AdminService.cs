@@ -268,7 +268,7 @@ public sealed class AdminService(
             return new AdminActionResult(false, "Approved accounts cannot be rejected.");
         }
 
-        // StudentSubjects uses DeleteBehavior.NoAction; clear enrollments before deleting the pending user.
+        // StudentSubjects uses DeleteBehavior.NoAction; clear enrollments before removing or rejecting.
         var enrollments = await dbContext.StudentSubjects
             .Where(ss => ss.UserId == targetUserId)
             .ToListAsync();
@@ -277,6 +277,34 @@ public sealed class AdminService(
         {
             dbContext.StudentSubjects.RemoveRange(enrollments);
             await dbContext.SaveChangesAsync();
+        }
+
+        // Preserve referential integrity if a re-registered removed member has historical records.
+        var hasHistoricalRecords =
+            await dbContext.Announcements.AsNoTracking().AnyAsync(a => a.UserId == targetUserId) ||
+            await dbContext.Calendars.AsNoTracking().AnyAsync(c => c.UserId == targetUserId) ||
+            await dbContext.ToDos.AsNoTracking().AnyAsync(t => t.UserId == targetUserId);
+
+        if (hasHistoricalRecords)
+        {
+            user.IsApproved = false;
+            user.AccountStatus = "REJECTED";
+            user.OfficerPosition = null;
+            user.PendingStudentNumber = null;
+            user.PendingStudentNumberRequestedAt = null;
+            user.PendingPasswordHash = null;
+            user.PendingPasswordRequestedAt = null;
+
+            var softRejectResult = await userManager.UpdateAsync(user);
+            if (!softRejectResult.Succeeded)
+            {
+                return new AdminActionResult(
+                    false,
+                    string.Join(" ", softRejectResult.Errors.Select(e => e.Description)));
+            }
+
+            await userManager.UpdateSecurityStampAsync(user);
+            return new AdminActionResult(true);
         }
 
         var deleteResult = await userManager.DeleteAsync(user);
