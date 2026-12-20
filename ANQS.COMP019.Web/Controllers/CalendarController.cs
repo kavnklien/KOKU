@@ -111,15 +111,23 @@ public class CalendarController(
             }).ToList();
 
         var availableSubjects = new List<string> { "General" };
+        var subjectInstructors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (subjectService is not null)
         {
             var catalog = await subjectService.GetCatalogAsync();
             foreach (var subject in catalog.Subjects)
             {
-                if (!string.IsNullOrWhiteSpace(subject.CourseCode) &&
-                    !availableSubjects.Contains(subject.CourseCode, StringComparer.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(subject.CourseCode))
                 {
-                    availableSubjects.Add(subject.CourseCode);
+                    if (!availableSubjects.Contains(subject.CourseCode, StringComparer.OrdinalIgnoreCase))
+                    {
+                        availableSubjects.Add(subject.CourseCode);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(subject.InstructorName))
+                    {
+                        subjectInstructors[subject.CourseCode] = subject.InstructorName.Trim();
+                    }
                 }
             }
         }
@@ -183,6 +191,7 @@ public class CalendarController(
             OpenCreateOnLoad = openCreateOnLoad,
             IsEmptyPreview = isEmptyPreview,
             AvailableSubjects = availableSubjects,
+            SubjectInstructors = subjectInstructors,
             Schedule = schedule,
             Exceptions = exceptions,
             Events = events,

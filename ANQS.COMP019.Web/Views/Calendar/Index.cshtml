@@ -370,7 +370,10 @@
                         <select id="calFieldCourse" name="CourseCode" class="cal-input">
                             @foreach (var s in Model.AvailableSubjects)
                             {
-                                <option value="@s">@s</option>
+                                var instructorAttr = Model.SubjectInstructors.TryGetValue(s, out var assignedInstructor)
+                                    ? assignedInstructor
+                                    : string.Empty;
+                                <option value="@s" data-instructor="@instructorAttr">@s</option>
                             }
                         </select>
                         @if (!Model.HasCatalogCourses && Model.Role == UserRole.Admin)
