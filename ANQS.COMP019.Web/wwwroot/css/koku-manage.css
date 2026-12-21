@@ -1201,7 +1201,11 @@ dialog.km-dialog::backdrop {
     right: 24px;
     bottom: 24px;
     z-index: 120;
-    padding: 11px 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(400px, calc(100% - 32px));
+    padding: 10px 16px 10px 12px;
     border-radius: 12px;
     background: var(--teal-deep);
     color: var(--white);

@@ -572,11 +572,23 @@
             return m + 1;
         }
 
+        function createToastBadge() {
+            var wrap = el('span', 'koku-toast-badge');
+            wrap.setAttribute('aria-hidden', 'true');
+            var img = document.createElement('img');
+            img.src = '/images/koku-mascot-badge.svg';
+            img.alt = '';
+            img.width = 18;
+            img.height = 18;
+            wrap.appendChild(img);
+            return wrap;
+        }
+
         function toast(msg, failed) {
             if (!elToasts) { return; }
             clear(elToasts);
             var t = el('div', 'cal-toast');
-            if (!failed) { t.appendChild(ico('check')); }
+            if (!failed) { t.appendChild(createToastBadge()); }
             t.appendChild(el('span', null, msg));
             elToasts.appendChild(t);
             if (toastTimer) { clearTimeout(toastTimer); }
