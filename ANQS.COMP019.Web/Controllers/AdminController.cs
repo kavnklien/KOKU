@@ -272,6 +272,65 @@ public sealed class AdminController(IAdminService adminService) : Controller
         return RedirectToAction("Index", "Roster");
     }
 
+    // POST: /Admin/ApproveEnrollmentChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveEnrollmentChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.ApproveEnrollmentChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new
+                {
+                    succeeded = true,
+                    standing = result.UpdatedStanding,
+                    courses = result.UpdatedCourses ?? []
+                })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Enrollment standing and courses updated.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
+    // POST: /Admin/RejectEnrollmentChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectEnrollmentChange(string userId)
+    {
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var result = await adminService.RejectEnrollmentChangeAsync(userId, adminId);
+
+        if (WantsJson())
+        {
+            return result.Succeeded
+                ? Ok(new { succeeded = true })
+                : BadRequest(new { succeeded = false, error = result.ErrorMessage });
+        }
+
+        if (result.Succeeded)
+        {
+            TempData["RosterSuccess"] = "Course and standing change request rejected.";
+        }
+        else
+        {
+            TempData["RosterError"] = result.ErrorMessage;
+        }
+
+        return RedirectToAction("Index", "Roster");
+    }
+
     private bool WantsJson() =>
         string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
         Request.Headers.Accept.Any(a =>
