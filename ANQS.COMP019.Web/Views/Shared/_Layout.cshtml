@@ -43,9 +43,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@pageTitle - KOKU</title>
-    <link rel="icon" type="image/png" href="~/images/koku-icon.png" asp-append-version="true" />
-    <link rel="shortcut icon" href="~/favicon.ico" asp-append-version="true" />
-    <link rel="apple-touch-icon" href="~/images/koku-icon.png" asp-append-version="true" />
+    <link rel="icon" type="image/svg+xml" href="~/images/koku-icon.svg?v=2" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -60,23 +58,24 @@
             </button>
 
             <a class="brand" asp-controller="Home" asp-action="Index" aria-label="KOKU home">
-                <img src="~/images/koku-mascot.png" alt="" height="34" />
-                <span class="brand-name">KOKU</span>
-                <span class="brand-tag">@sectionName</span>
+                <img src="~/images/koku-mascot.png" alt="" height="38" />
             </a>
         }
         else
         {
             <div class="brand brand--static">
-                <img src="~/images/koku-mascot.png" alt="" height="34" />
-                <span class="brand-name">KOKU</span>
-                <span class="brand-tag">@sectionName</span>
+                <img src="~/images/koku-mascot.png" alt="KOKU" height="38" />
             </div>
         }
 
         <div class="date-pill">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
             <time datetime="@today.ToString("yyyy-MM-dd")">@today.ToString("dddd, MMMM d, yyyy")</time>
+            @if (!string.IsNullOrWhiteSpace(sectionName))
+            {
+                <span class="date-pill-sep" aria-hidden="true">&middot;</span>
+                <span class="date-pill-section">@sectionName</span>
+            }
         </div>
 
         <div class="topbar-spacer"></div>
@@ -114,7 +113,12 @@
                 </button>
                 <div class="notif-popover" id="notifPopover" role="region" aria-label="Notifications" hidden>
                     <div class="notif-head">
-                        <span class="notif-title">Notifications</span>
+                        <span class="notif-title-group">
+                            <span class="koku-toast-badge koku-toast-badge--sm koku-toast-badge--light" aria-hidden="true">
+                                <img src="~/images/koku-mascot-badge.svg" alt="" width="16" height="16" />
+                            </span>
+                            <span class="notif-title">Notifications</span>
+                        </span>
                         <div class="notif-head-actions">
                             <span class="notif-count" id="notifCount" hidden="@(unreadCount == 0)">@unreadCount</span>
                             <button type="button" class="notif-mark-read" id="notifMarkReadBtn" hidden="@(unreadCount == 0)">Mark all read</button>

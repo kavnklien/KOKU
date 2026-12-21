@@ -330,6 +330,14 @@ body {
         color: var(--teal)
     }
 
+    .badge img {
+        display: block;
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        flex-shrink: 0
+    }
+
 .card h1 {
     margin: 0 0 var(--s1);
     font-size: var(--fs-lg);
@@ -644,7 +652,7 @@ a.link {
 
     .reg-brand img {
         display: block;
-        height: 36px;
+        height: 40px;
         width: auto;
         flex-shrink: 0
     }
@@ -659,6 +667,8 @@ a.link {
 
 .reg-brand-sub {
     display: block;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
     font-size: .6875rem;
     font-weight: 600;
     letter-spacing: .14em;
@@ -936,7 +946,7 @@ a.btn-primary {
 
 @media (max-height:940px) and (min-width:768px) {
     .reg-brand img {
-        height: 32px
+        height: 36px
     }
 
     .reg-header, .reg-footer {
@@ -1156,6 +1166,11 @@ a.btn-primary {
         .badge svg {
             width: 24px;
             height: 24px
+        }
+
+        .badge img {
+            width: 28px;
+            height: 28px
         }
 }
 
@@ -1620,8 +1635,8 @@ a.btn-primary {
 
     .join-brand img {
         display: block;
-        width: 38px;
-        height: 38px;
+        height: 40px;
+        width: auto;
         object-fit: contain;
         flex-shrink: 0;
     }
@@ -1637,6 +1652,8 @@ a.btn-primary {
 
 .join-brand-sub {
     display: block;
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
     font-size: .66rem;
     font-weight: 700;
     letter-spacing: .12em;
