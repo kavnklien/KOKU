@@ -7,6 +7,8 @@
         ANQS.COMP019.Web.Models.RegisterViewModel.Irregular,
         StringComparison.OrdinalIgnoreCase);
     var hasCourses = Model.AvailableSubjects.Count > 0;
+    var enrolledSubjects = Model.AvailableSubjects.Where(s => s.IsEnrolled).ToList();
+    var editorInitiallyOpen = Model.OpenEnrollmentEditor;
 }
 
 <link rel="stylesheet" href="~/css/koku-manage.css" asp-append-version="true" />
@@ -35,7 +37,14 @@
             <div class="km-card-head">
                 <div>
                     <h2 id="profileHeading">Profile &amp; Security</h2>
-                    <p class="km-sub">Your Student Number is used for login and verification. Changes require Class President approval before updating your account.</p>
+                    @if (Model.IsAdmin)
+                    {
+                        <p class="km-sub">Your Student Number is used for login and verification. As Class President, updates apply immediately.</p>
+                    }
+                    else
+                    {
+                        <p class="km-sub">Your Student Number is used for login and verification. Changes require Class President approval before updating your account.</p>
+                    }
                 </div>
                 <span class="km-badge km-badge--teal">@Model.RoleLabel</span>
             </div>
@@ -55,7 +64,7 @@
                 </div>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(Model.PendingStudentNumber))
+            @if (!Model.IsAdmin && !string.IsNullOrWhiteSpace(Model.PendingStudentNumber))
             {
                 <div class="km-pending-box" role="status">
                     <div class="km-pending-info">
@@ -68,7 +77,7 @@
                 </div>
             }
 
-            @if (Model.HasPendingPasswordChange)
+            @if (!Model.IsAdmin && Model.HasPendingPasswordChange)
             {
                 <div class="km-pending-box" role="status">
                     <div class="km-pending-info">
@@ -87,7 +96,9 @@
 
                 <div class="km-field">
                     <div class="km-label-row">
-                        <label class="km-label" asp-for="StudentNumberForm.RequestedStudentNumber">Request Student Number Change</label>
+                        <label class="km-label" asp-for="StudentNumberForm.RequestedStudentNumber">
+                            @(Model.IsAdmin ? "Update Student Number" : "Request Student Number Change")
+                        </label>
                     </div>
                     <input class="km-input"
                            asp-for="StudentNumberForm.RequestedStudentNumber"
@@ -97,12 +108,18 @@
                            autocapitalize="characters"
                            spellcheck="false"
                            aria-describedby="snChangeHint snChangeError" />
-                    <span class="km-sub" id="snChangeHint">Changes require Class President approval before updating your login.</span>
+                    <span class="km-sub" id="snChangeHint">
+                        @(Model.IsAdmin
+                            ? "Updates your Admin login Student Number immediately without requiring self-approval."
+                            : "Changes require Class President approval before updating your login.")
+                    </span>
                     <span asp-validation-for="StudentNumberForm.RequestedStudentNumber" id="snChangeError" class="km-error" aria-live="polite"></span>
                 </div>
 
                 <div class="km-actions">
-                    <button type="submit" class="km-btn km-btn--primary">Submit Request</button>
+                    <button type="submit" class="km-btn km-btn--primary">
+                        @(Model.IsAdmin ? "Update Student Number" : "Submit Request")
+                    </button>
                     <a class="km-btn km-btn--outline" asp-controller="Account" asp-action="ChangePassword">
                         Change Password
                     </a>
@@ -135,66 +152,169 @@
             }
             else
             {
-                <form asp-action="UpdateEnrollments" method="post" class="km-form" id="enrollmentForm">
-                    <div class="km-field">
-                        <label class="km-label" id="statusGroupLabel">Enrollment Standing</label>
-                        <div class="km-seg" role="radiogroup" aria-labelledby="statusGroupLabel">
-                            <label class="km-seg-opt">
-                                <input type="radio"
-                                       name="EnrollmentForm.EnrollmentStatus"
-                                       value="Regular"
-                                       checked="@(!isIrregular)" />
-                                <span>Regular (All Courses)</span>
-                            </label>
-                            <label class="km-seg-opt">
-                                <input type="radio"
-                                       name="EnrollmentForm.EnrollmentStatus"
-                                       value="Irregular"
-                                       checked="@isIrregular" />
-                                <span>Irregular (Custom)</span>
-                            </label>
-                        </div>
-                        <span asp-validation-for="EnrollmentForm.EnrollmentStatus" class="km-error" aria-live="polite"></span>
-                    </div>
-
-                    <div class="km-field">
-                        <div class="km-label-row">
-                            <span class="km-label">Available Courses</span>
-                            <span class="km-sub" id="modeHint">
-                                @(isIrregular
-                                    ? "Select the specific courses you are enrolled in."
-                                    : "Regular standing automatically includes all active courses.")
+                @* Calm read-only current enrollment summary so checkboxes don't clutter everyday viewing *@
+                <div class="km-enroll-summary">
+                    <div class="km-enroll-summary-top">
+                        <div>
+                            <span class="km-meta-label">Current Standing</span>
+                            <span class="km-badge @(isIrregular ? "km-badge--soft" : "km-badge--teal")">
+                                @(isIrregular ? "Irregular (Custom)" : "Regular (All Courses)")
                             </span>
                         </div>
-
-                        <div class="km-pill-grid"
-                             id="courseGrid"
-                             data-mode="@(isIrregular ? "irregular" : "regular")">
-                            @foreach (var subject in Model.AvailableSubjects)
+                        <button type="button"
+                                class="km-btn km-btn--outline km-btn--sm"
+                                id="toggleEnrollmentEditorBtn"
+                                aria-expanded="@(editorInitiallyOpen ? "true" : "false")"
+                                aria-controls="enrollmentEditorPanel">
+                            @(editorInitiallyOpen
+                                ? "Hide Editor"
+                                : (Model.IsAdmin ? "Edit Courses & Standing" : "Request Course / Standing Change"))
+                        </button>
+                    </div>
+                    @if (enrolledSubjects.Count > 0)
+                    {
+                        <div class="km-summary-chips" aria-label="Currently enrolled courses">
+                            @foreach (var subj in enrolledSubjects)
                             {
-                                var isChecked = !isIrregular ||
-                                    Model.EnrollmentForm.SelectedSubjects.Contains(
-                                        subject.CourseCode,
-                                        StringComparer.OrdinalIgnoreCase);
-                                <label class="km-course-pill">
-                                    <input type="checkbox"
-                                           name="EnrollmentForm.SelectedSubjects"
-                                           value="@subject.CourseCode"
-                                           checked="@isChecked" />
-                                    <span>
-                                        <span class="km-course-code">@subject.CourseCode</span>
-                                        <span class="km-course-title">@subject.CourseTitle</span>
-                                    </span>
-                                </label>
+                                <span class="km-summary-chip" title="@subj.CourseTitle">@subj.CourseCode</span>
                             }
                         </div>
-                        <span asp-validation-for="EnrollmentForm.SelectedSubjects" class="km-error" aria-live="polite"></span>
-                    </div>
+                    }
+                    else
+                    {
+                        <p class="km-sub">No active courses enrolled yet.</p>
+                    }
+                </div>
 
-                    <div class="km-actions">
-                        <button type="submit" class="km-btn km-btn--primary">Save Enrolled Courses</button>
+                @if (!Model.IsAdmin && Model.PendingEnrollmentChange is { } pendingEnroll)
+                {
+                    <div class="km-pending-box" role="status">
+                        <div class="km-pending-info">
+                            <span class="km-badge km-badge--amber">
+                                Pending approval: @pendingEnroll.RequestedStanding (@pendingEnroll.RequestedCourses.Count @(pendingEnroll.RequestedCourses.Count == 1 ? "course" : "courses"))
+                            </span>
+                            <p class="km-sub">
+                                Submitted @pendingEnroll.RequestedAtDisplay. Your current courses stay active until approved by the Class President.
+                            </p>
+                            @if (pendingEnroll.RequestedCourses.Count > 0)
+                            {
+                                <div class="km-summary-chips km-summary-chips--pending">
+                                    @foreach (var code in pendingEnroll.RequestedCourses)
+                                    {
+                                        <span class="km-summary-chip">@code</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <form asp-action="CancelEnrollmentChange" method="post" class="km-pending-cancel">
+                            <button type="submit" class="km-btn km-btn--outline km-btn--sm">Cancel Request</button>
+                        </form>
                     </div>
-                </form>
+                }
+
+                <div class="km-enroll-editor" id="enrollmentEditorPanel" hidden="@(!editorInitiallyOpen)">
+                    <form asp-action="UpdateEnrollments"
+                          method="post"
+                          class="km-form"
+                          id="enrollmentForm"
+                          data-is-admin="@(Model.IsAdmin ? "true" : "false")">
+                        <div class="km-field">
+                            <label class="km-label" id="statusGroupLabel">Enrollment Standing</label>
+                            <div class="km-seg" role="radiogroup" aria-labelledby="statusGroupLabel">
+                                <label class="km-seg-opt">
+                                    <input type="radio"
+                                           name="EnrollmentForm.EnrollmentStatus"
+                                           value="Regular"
+                                           checked="@(!isIrregular)" />
+                                    <span>Regular (All Courses)</span>
+                                </label>
+                                <label class="km-seg-opt">
+                                    <input type="radio"
+                                           name="EnrollmentForm.EnrollmentStatus"
+                                           value="Irregular"
+                                           checked="@isIrregular" />
+                                    <span>Irregular (Custom)</span>
+                                </label>
+                            </div>
+                            <span asp-validation-for="EnrollmentForm.EnrollmentStatus" class="km-error" aria-live="polite"></span>
+                        </div>
+
+                        <div class="km-field">
+                            <div class="km-label-row">
+                                <span class="km-label">Available Courses</span>
+                                <span class="km-sub" id="modeHint">
+                                    @(isIrregular
+                                        ? "Select the specific courses you are enrolled in."
+                                        : "Regular standing automatically includes all active courses.")
+                                </span>
+                            </div>
+
+                            <div class="km-pill-grid"
+                                 id="courseGrid"
+                                 data-mode="@(isIrregular ? "irregular" : "regular")">
+                                @foreach (var subject in Model.AvailableSubjects)
+                                {
+                                    var isChecked = (!Model.OpenEnrollmentEditor && !isIrregular) ||
+                                        Model.EnrollmentForm.SelectedSubjects.Contains(
+                                            subject.CourseCode,
+                                            StringComparer.OrdinalIgnoreCase);
+                                    <label class="km-course-pill">
+                                        <input type="checkbox"
+                                               name="EnrollmentForm.SelectedSubjects"
+                                               value="@subject.CourseCode"
+                                               checked="@isChecked" />
+                                        <span>
+                                            <span class="km-course-code">@subject.CourseCode</span>
+                                            <span class="km-course-title">@subject.CourseTitle</span>
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+
+                            @* Regular Standing Save Guard inline warning *@
+                            <div class="km-guard-box" id="regularGuardAlert" role="alert" hidden>
+                                <div class="km-guard-copy">
+                                    <strong>Regular standing requires all active courses</strong>
+                                    <p id="regularGuardText">
+                                        @(Model.IsAdmin
+                                            ? "You cannot drop individual subjects while in Regular (All Courses) standing. Switch to Irregular (Custom) standing to customize your courses."
+                                            : "You cannot drop individual subjects while in Regular (All Courses) standing. Switch to Irregular (Custom) standing and submit a request for Class President approval.")
+                                    </p>
+                                </div>
+                                <div class="km-guard-actions">
+                                    <button type="button" class="km-btn km-btn--primary km-btn--sm" id="switchIrregularBtn">Switch to Irregular</button>
+                                    <button type="button" class="km-btn km-btn--outline km-btn--sm" id="reselectAllBtn">Re-select All</button>
+                                </div>
+                            </div>
+
+                            @* Irregular + All Active Courses reconciliation notice *@
+                            <div class="km-reconcile-box" id="irregularAllNotice" role="status" hidden>
+                                <strong>All active courses selected</strong>
+                                <p>
+                                    @(Model.IsAdmin
+                                        ? "Saving with every active course selected will automatically update your standing to Regular (All Courses)."
+                                        : "Submitting with every active course selected will request Regular (All Courses) standing for Class President approval.")
+                                </p>
+                            </div>
+
+                            <span class="km-error" id="irregularEmptyErr" role="alert" hidden>Select at least one enrolled course.</span>
+                            <span asp-validation-for="EnrollmentForm.SelectedSubjects" class="km-error" aria-live="polite"></span>
+                        </div>
+
+                        @if (!Model.IsAdmin)
+                        {
+                            <p class="km-sub km-approval-note">
+                                Course and standing changes require Class President approval before updating your enrolled feed.
+                            </p>
+                        }
+
+                        <div class="km-actions">
+                            <button type="submit" class="km-btn km-btn--primary" id="enrollmentSubmitBtn">
+                                @(Model.IsAdmin ? "Save Enrolled Courses" : "Submit Change Request")
+                            </button>
+                        </div>
+                    </form>
+                </div>
             }
         </section>
     </div>
@@ -221,37 +341,104 @@
 @section Scripts {
     <script>
         (() => {
+            const toggleBtn = document.getElementById('toggleEnrollmentEditorBtn');
+            const editorPanel = document.getElementById('enrollmentEditorPanel');
             const form = document.getElementById('enrollmentForm');
             if (!form) return;
+
+            const isAdmin = form.dataset.isAdmin === 'true';
+            const closedLabel = isAdmin ? 'Edit Courses & Standing' : 'Request Course / Standing Change';
+            if (toggleBtn && editorPanel) {
+                toggleBtn.addEventListener('click', () => {
+                    const willOpen = editorPanel.hidden;
+                    editorPanel.hidden = !willOpen;
+                    toggleBtn.setAttribute('aria-expanded', String(willOpen));
+                    toggleBtn.textContent = willOpen ? 'Hide Editor' : closedLabel;
+                });
+            }
 
             const grid = document.getElementById('courseGrid');
             const hint = document.getElementById('modeHint');
             const badge = document.getElementById('enrolledCountBadge');
-            const radios = form.querySelectorAll('input[name="EnrollmentForm.EnrollmentStatus"]');
+            const submitBtn = document.getElementById('enrollmentSubmitBtn');
+            const guardAlert = document.getElementById('regularGuardAlert');
+            const switchIrrBtn = document.getElementById('switchIrregularBtn');
+            const reselectBtn = document.getElementById('reselectAllBtn');
+            const irrAllNotice = document.getElementById('irregularAllNotice');
+            const irrEmptyErr = document.getElementById('irregularEmptyErr');
+            const radios = Array.from(form.querySelectorAll('input[name="EnrollmentForm.EnrollmentStatus"]'));
             const boxes = Array.from(form.querySelectorAll('input[name="EnrollmentForm.SelectedSubjects"]'));
 
-            function updateBadge() {
-                const count = boxes.filter(b => b.checked).length;
-                badge.textContent = count + ' / ' + boxes.length + ' Enrolled';
+            function isIrregularSelected() {
+                const selected = form.querySelector('input[name="EnrollmentForm.EnrollmentStatus"]:checked');
+                return !!(selected && selected.value === 'Irregular');
             }
 
-            function syncMode() {
-                const selected = form.querySelector('input[name="EnrollmentForm.EnrollmentStatus"]:checked');
-                const isIrregular = selected && selected.value === 'Irregular';
-                grid.dataset.mode = isIrregular ? 'irregular' : 'regular';
-                hint.textContent = isIrregular
-                    ? 'Select the specific courses you are enrolled in.'
-                    : 'Regular standing automatically includes all active courses.';
+            function evaluateGuard() {
+                const irregular = isIrregularSelected();
+                const checkedCount = boxes.filter(b => b.checked).length;
+                const totalCount = boxes.length;
 
-                if (!isIrregular) {
+                if (badge) {
+                    badge.textContent = checkedCount + ' / ' + totalCount + ' Enrolled';
+                }
+
+                const regularDropped = !irregular && totalCount > 0 && checkedCount < totalCount;
+                const irregularEmpty = irregular && totalCount > 0 && checkedCount === 0;
+                const irregularAllSelected = irregular && totalCount > 0 && checkedCount === totalCount;
+
+                if (guardAlert) guardAlert.hidden = !regularDropped;
+                if (irrAllNotice) irrAllNotice.hidden = !irregularAllSelected;
+                if (irrEmptyErr) irrEmptyErr.hidden = !irregularEmpty;
+                if (submitBtn) submitBtn.disabled = regularDropped || irregularEmpty;
+
+                return !regularDropped && !irregularEmpty;
+            }
+
+            function syncMode(fromRadioChange) {
+                const irregular = isIrregularSelected();
+                if (grid) grid.dataset.mode = irregular ? 'irregular' : 'regular';
+                if (hint) {
+                    hint.textContent = irregular
+                        ? 'Select the specific courses you are enrolled in.'
+                        : 'Regular standing automatically includes all active courses.';
+                }
+
+                if (!irregular && fromRadioChange) {
                     boxes.forEach(b => { b.checked = true; });
                 }
-                updateBadge();
+
+                evaluateGuard();
             }
 
-            radios.forEach(r => r.addEventListener('change', syncMode));
-            boxes.forEach(b => b.addEventListener('change', updateBadge));
-            syncMode();
+            radios.forEach(r => r.addEventListener('change', () => syncMode(true)));
+            boxes.forEach(b => b.addEventListener('change', evaluateGuard));
+
+            if (switchIrrBtn) {
+                switchIrrBtn.addEventListener('click', () => {
+                    const irrRadio = radios.find(r => r.value === 'Irregular');
+                    if (irrRadio) {
+                        irrRadio.checked = true;
+                        // Preserve user's unchecked boxes when switching to Irregular!
+                        syncMode(false);
+                    }
+                });
+            }
+
+            if (reselectBtn) {
+                reselectBtn.addEventListener('click', () => {
+                    boxes.forEach(b => { b.checked = true; });
+                    evaluateGuard();
+                });
+            }
+
+            form.addEventListener('submit', ev => {
+                if (!evaluateGuard()) {
+                    ev.preventDefault();
+                }
+            });
+
+            syncMode(false);
         })();
     </script>
 }

@@ -33,6 +33,11 @@ public sealed class UpdateEnrollmentsViewModel
     public List<string> SelectedSubjects { get; set; } = [];
 }
 
+public sealed record PendingEnrollmentChangeViewModel(
+    string RequestedStanding,
+    IReadOnlyList<string> RequestedCourses,
+    string RequestedAtDisplay);
+
 public sealed class SettingsPageViewModel
 {
     public string FullName { get; init; } = string.Empty;
@@ -41,6 +46,8 @@ public sealed class SettingsPageViewModel
     public DateTimeOffset? PendingStudentNumberRequestedAt { get; init; }
     public bool HasPendingPasswordChange { get; init; }
     public string? PendingPasswordRequestedAtDisplay { get; init; }
+    public PendingEnrollmentChangeViewModel? PendingEnrollmentChange { get; init; }
+    public bool OpenEnrollmentEditor { get; init; }
     public string RoleLabel { get; init; } = string.Empty;
     public string AccountStatus { get; init; } = string.Empty;
     public bool IsAdmin { get; init; }
