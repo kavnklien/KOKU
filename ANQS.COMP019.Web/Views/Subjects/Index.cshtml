@@ -34,6 +34,9 @@
         @if (TempData["SubjectSuccess"] is string okMsg)
         {
             <div class="km-alert km-alert--ok" role="status">
+                <span class="koku-toast-badge koku-toast-badge--light" aria-hidden="true">
+                    <img src="~/images/koku-mascot-badge.svg" alt="" width="18" height="18" />
+                </span>
                 <span class="km-alert-text">@okMsg</span>
                 <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss notification">&times;</button>
             </div>
@@ -124,6 +127,9 @@ else
         @if (TempData["SubjectSuccess"] is string okMessage)
         {
             <div class="km-alert km-alert--ok" role="status">
+                <span class="koku-toast-badge koku-toast-badge--light" aria-hidden="true">
+                    <img src="~/images/koku-mascot-badge.svg" alt="" width="18" height="18" />
+                </span>
                 <span class="km-alert-text">@okMessage</span>
                 <button type="button" class="km-alert-close" data-dismiss-alert="true" aria-label="Dismiss notification">&times;</button>
             </div>
@@ -749,6 +755,9 @@ else
     </div>
 
     <div class="km-toast" id="kmToast" role="status" aria-live="polite">
+        <span class="koku-toast-badge" aria-hidden="true">
+            <img src="~/images/koku-mascot-badge.svg" alt="" width="18" height="18" />
+        </span>
         <span id="kmToastText"></span>
     </div>
 

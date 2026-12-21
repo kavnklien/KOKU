@@ -15,9 +15,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - KOKU</title>
-    <link rel="icon" type="image/png" href="~/images/koku-icon.png" asp-append-version="true" />
-    <link rel="shortcut icon" href="~/favicon.ico" asp-append-version="true" />
-    <link rel="apple-touch-icon" href="~/images/koku-icon.png" asp-append-version="true" />
+    <link rel="icon" type="image/svg+xml" href="~/images/koku-icon.svg?v=2" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -27,11 +25,8 @@
     <div class="join-page">
         <header class="join-header">
             <a class="join-brand" href="@(Model.IsActiveUser ? "/Home/Index" : "/Account/Login")" aria-label="KOKU home">
-                <img src="~/images/koku-mascot.png" alt="KOKU logo" height="36" />
-                <span>
-                    <span class="join-brand-name">KOKU</span>
-                    <span class="join-brand-sub">CLASS BULLETIN &amp; HUB</span>
-                </span>
+                <img src="~/images/koku-mascot.png" alt="" height="40" />
+                <span class="join-brand-sub">CLASS BULLETIN &amp; HUB</span>
             </a>
             @if (Model.IsActiveUser)
             {
