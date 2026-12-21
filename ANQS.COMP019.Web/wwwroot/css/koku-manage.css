@@ -357,6 +357,121 @@
     margin: 0;
 }
 
+.km-enroll-summary {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+}
+
+.km-enroll-summary-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+}
+
+.km-summary-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.km-summary-chips--pending {
+    margin-top: 8px;
+}
+
+.km-summary-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    font-size: .74rem;
+    font-weight: 700;
+    color: var(--teal-deep);
+}
+
+.km-enroll-editor {
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+    .km-enroll-editor[hidden] {
+        display: none;
+    }
+
+.km-guard-box {
+    display: grid;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-top: 8px;
+    border-radius: 12px;
+    background: var(--amber-bg);
+    border: 1px solid #FDE08A;
+    color: var(--amber);
+}
+
+    .km-guard-box[hidden] {
+        display: none;
+    }
+
+.km-guard-copy strong {
+    display: block;
+    font-size: .82rem;
+    font-weight: 800;
+    color: var(--amber);
+}
+
+.km-guard-copy p {
+    margin: 3px 0 0;
+    font-size: .78rem;
+    line-height: 1.45;
+    color: var(--amber);
+}
+
+.km-guard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.km-reconcile-box {
+    padding: 11px 14px;
+    margin-top: 8px;
+    border-radius: 12px;
+    background: var(--mint);
+    border: 1px solid #99F6E4;
+    color: var(--teal-deep);
+}
+
+    .km-reconcile-box[hidden] {
+        display: none;
+    }
+
+    .km-reconcile-box strong {
+        display: block;
+        font-size: .82rem;
+        font-weight: 800;
+        color: var(--teal-deep);
+    }
+
+    .km-reconcile-box p {
+        margin: 3px 0 0;
+        font-size: .78rem;
+        line-height: 1.45;
+        color: var(--teal-deep);
+    }
+
+.km-approval-note {
+    margin: 0;
+}
+
 /* Forms */
 .km-form {
     display: grid;

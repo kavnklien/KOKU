@@ -17,6 +17,7 @@
 
     var snRequests = isAdmin ? Model.PendingStudentNumberChanges : Array.Empty<PendingStudentNumberRequest>();
     var pwRequests = isAdmin ? Model.PendingPasswordChanges : Array.Empty<PendingPasswordChangeRequest>();
+    var enrollRequests = isAdmin ? Model.PendingEnrollmentChanges : Array.Empty<PendingEnrollmentChangeRequest>();
     var initialRoleFilter = Model.InitialFilter is "officers" or "irregular" ? Model.InitialFilter : "all";
 }
 
@@ -164,6 +165,58 @@
                         <div class="roster-actions">
                             <button type="button" class="roster-btn roster-btn--approve" data-act="approve-pw" aria-label="Approve password change for @req.FullName">Approve</button>
                             <button type="button" class="roster-btn roster-btn--reject" data-act="reject-pw" aria-label="Reject password change for @req.FullName">Reject</button>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        @* ---------- Pending course & standing change requests (Admin only, hidden when empty) ---------- *@
+        <section class="roster-queue roster-enroll-queue" id="rosterEnrollQueue" aria-labelledby="enrollQueueTitle" hidden="@(enrollRequests.Count == 0)">
+            <div class="roster-queue-head">
+                <div>
+                    <h2 id="enrollQueueTitle">Pending course &amp; standing changes</h2>
+                    <p>Review requested Regular/Irregular standing and subject changes before updating a member's enrolled courses.</p>
+                </div>
+                <span class="count-pill"><span id="enrollQueueCount">@enrollRequests.Count</span> pending</span>
+            </div>
+            <div class="roster-queue-list" id="rosterEnrollQueueList">
+                @foreach (var req in enrollRequests)
+                {
+                    var isReqIrregular = string.Equals(req.RequestedStanding, RegisterViewModel.Irregular, StringComparison.OrdinalIgnoreCase);
+                    <article class="roster-req roster-enroll-req"
+                             data-id="@req.UserId"
+                             data-name="@req.FullName"
+                             data-current-standing="@req.CurrentStanding"
+                             data-requested-standing="@req.RequestedStanding"
+                             data-requested-courses="@string.Join(",", req.RequestedCourses)">
+                        <div class="roster-who">
+                            <span class="avatar roster-avatar" aria-hidden="true">@req.Initials</span>
+                            <div class="roster-who-text">
+                                <div class="roster-name">@req.FullName</div>
+                                <div class="roster-sn">@req.StudentNumber</div>
+                            </div>
+                        </div>
+                        <div class="roster-standing">
+                            <div class="roster-sn-diff">
+                                <span class="roster-standing-pill is-@req.CurrentStanding.ToLowerInvariant()">@req.CurrentStanding</span>
+                                <span class="roster-sn-arrow" aria-hidden="true">&rarr;</span>
+                                <span class="roster-standing-pill is-@req.RequestedStanding.ToLowerInvariant()">@req.RequestedStanding</span>
+                            </div>
+                            @if (isReqIrregular && req.RequestedCourses.Count > 0)
+                            {
+                                <span class="roster-chips">
+                                    @foreach (var code in req.RequestedCourses)
+                                    {
+                                        <span class="course-pill">@code</span>
+                                    }
+                                </span>
+                            }
+                        </div>
+                        <div class="roster-when">Requested @req.RequestedAt</div>
+                        <div class="roster-actions">
+                            <button type="button" class="roster-btn roster-btn--approve" data-act="approve-enroll" aria-label="Approve course change for @req.FullName">Approve</button>
+                            <button type="button" class="roster-btn roster-btn--reject" data-act="reject-enroll" aria-label="Reject course change for @req.FullName">Reject</button>
                         </div>
                     </article>
                 }
@@ -439,6 +492,8 @@
             const snQueueList = $('rosterSnQueueList');
             const pwQueueSec = $('rosterPwQueue');
             const pwQueueList = $('rosterPwQueueList');
+            const enrollQueueSec = $('rosterEnrollQueue');
+            const enrollQueueList = $('rosterEnrollQueueList');
             const colsEl = $('rosterCols');
             const listEl = $('rosterList');
             const emptyBox = $('rosterEmpty');
@@ -492,7 +547,8 @@
                 const pendAccounts = all.filter(i => i.dataset.status === 'pending').length;
                 const pendSn = snQueueList ? snQueueList.querySelectorAll('.roster-sn-req:not(.roster-pw-req)').length : 0;
                 const pendPw = pwQueueList ? pwQueueList.querySelectorAll('.roster-pw-req').length : 0;
-                const totalPend = pendAccounts + pendSn + pendPw;
+                const pendEnroll = enrollQueueList ? enrollQueueList.querySelectorAll('.roster-enroll-req').length : 0;
+                const totalPend = pendAccounts + pendSn + pendPw + pendEnroll;
                 const approved = all.length - pendAccounts;
                 setText('statPending', totalPend);
                 setText('queueCount', pendAccounts);
@@ -528,6 +584,13 @@
                 pwQueueSec.hidden = count === 0;
             }
 
+            function recountEnrollQueue() {
+                if (!enrollQueueSec || !enrollQueueList) return;
+                const count = enrollQueueList.querySelectorAll('.roster-enroll-req').length;
+                setText('enrollQueueCount', count);
+                enrollQueueSec.hidden = count === 0;
+            }
+
             function removePendingRequestsForUser(userId, includeSn) {
                 if (pwQueueList) {
                     pwQueueList.querySelectorAll('.roster-pw-req').forEach(card => {
@@ -540,6 +603,12 @@
                         if (card.dataset.id === userId) card.remove();
                     });
                     recountSnQueue();
+                }
+                if (includeSn && enrollQueueList) {
+                    enrollQueueList.querySelectorAll('.roster-enroll-req').forEach(card => {
+                        if (card.dataset.id === userId) card.remove();
+                    });
+                    recountEnrollQueue();
                 }
             }
 
@@ -891,6 +960,72 @@
                     return;
                 }
 
+                if (act === 'approve-enroll' || act === 'reject-enroll') {
+                    const reqCard = btn.closest('.roster-enroll-req');
+                    if (!reqCard) return;
+                    const userId = reqCard.dataset.id || '';
+                    const name = reqCard.dataset.name || 'This member';
+                    const currentStanding = reqCard.dataset.currentStanding || 'Regular';
+                    const requestedStanding = reqCard.dataset.requestedStanding || 'Regular';
+                    const requestedCourses = (reqCard.dataset.requestedCourses || '').split(',').map(s => s.trim()).filter(Boolean);
+                    const approving = act === 'approve-enroll';
+                    ask({
+                        title: approving ? 'Approve course & standing change?' : 'Reject course & standing change?',
+                        text: approving
+                            ? name + ' will switch from ' + currentStanding + ' to ' + requestedStanding + ' (' + requestedCourses.length + ' active ' + (requestedCourses.length === 1 ? 'course' : 'courses') + ').'
+                            : 'Keep ' + name + '\'s current ' + currentStanding + ' enrollment and dismiss this request.',
+                        label: approving ? 'Approve change' : 'Reject request',
+                        danger: !approving,
+                        showPosition: false,
+                        run: async () => {
+                            try {
+                                const url = approving ? '/Admin/ApproveEnrollmentChange' : '/Admin/RejectEnrollmentChange';
+                                const data = await postAdmin(url, { userId });
+                                reqCard.remove();
+                                recountEnrollQueue();
+                                if (approving) {
+                                    const nextStanding = data.standing || requestedStanding;
+                                    const nextCourses = Array.isArray(data.courses) ? data.courses : requestedCourses;
+                                    const memberRow = approvedRows().find(r => r.dataset.id === userId);
+                                    if (memberRow) {
+                                        const isIrr = nextStanding.toLowerCase() === 'irregular';
+                                        memberRow.dataset.standing = isIrr ? 'irregular' : 'regular';
+                                        memberRow.dataset.subjects = nextCourses.join(',');
+                                        const standingCell = memberRow.querySelector('.roster-standing');
+                                        if (standingCell) {
+                                            standingCell.textContent = '';
+                                            const pill = document.createElement('span');
+                                            pill.className = 'roster-standing-pill is-' + (isIrr ? 'irregular' : 'regular');
+                                            pill.textContent = nextStanding;
+                                            standingCell.appendChild(pill);
+                                            if (isIrr && nextCourses.length > 0) {
+                                                const chips = document.createElement('span');
+                                                chips.className = 'roster-chips';
+                                                nextCourses.forEach(code => {
+                                                    const cp = document.createElement('span');
+                                                    cp.className = 'course-pill';
+                                                    cp.textContent = code;
+                                                    chips.appendChild(cp);
+                                                });
+                                                standingCell.appendChild(chips);
+                                            }
+                                        }
+                                        apply();
+                                        flash(memberRow);
+                                    }
+                                    toast(name + '\'s enrollment was updated to ' + nextStanding + '.');
+                                } else {
+                                    toast('Course and standing change request for ' + name + ' was rejected.');
+                                }
+                                recount();
+                            } catch (err) {
+                                toast(err instanceof Error ? err.message : 'Enrollment change action failed.');
+                            }
+                        }
+                    });
+                    return;
+                }
+
                 const el = btn.closest('.roster-item');
                 if (!el) return;
                 const userId = el.dataset.id || '';
@@ -984,6 +1119,7 @@
 
             recountSnQueue();
             recountPwQueue();
+            recountEnrollQueue();
             recount();
             sortDirectory();
             apply();

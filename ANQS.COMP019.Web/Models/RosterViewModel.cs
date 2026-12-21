@@ -89,6 +89,17 @@ public sealed record PendingPasswordChangeRequest(
     string StudentNumber,
     string RequestedAt);
 
+/// <summary>Admin-only metadata for a queued course/standing change request.</summary>
+public sealed record PendingEnrollmentChangeRequest(
+    string UserId,
+    string FullName,
+    string Initials,
+    string StudentNumber,
+    string CurrentStanding,
+    string RequestedStanding,
+    IReadOnlyList<string> RequestedCourses,
+    string RequestedAt);
+
 public sealed class RosterViewModel
 {
     public static readonly IReadOnlyList<string> ValidFilters = new[] { "all", "pending", "approved", "officers", "irregular" };
@@ -111,13 +122,14 @@ public sealed class RosterViewModel
     public IReadOnlyList<RosterSubjectOption> SubjectOptions { get; init; } = Array.Empty<RosterSubjectOption>();
     public IReadOnlyList<PendingStudentNumberRequest> PendingStudentNumberChanges { get; init; } = Array.Empty<PendingStudentNumberRequest>();
     public IReadOnlyList<PendingPasswordChangeRequest> PendingPasswordChanges { get; init; } = Array.Empty<PendingPasswordChangeRequest>();
+    public IReadOnlyList<PendingEnrollmentChangeRequest> PendingEnrollmentChanges { get; init; } = Array.Empty<PendingEnrollmentChangeRequest>();
     /// <summary>One of <see cref="ValidFilters"/>. Comes from /Roster?filter=pending.</summary>
     public string InitialFilter { get; init; } = "all";
 
     public bool IsAdmin => Shell.Role == UserRole.Admin;
 
     public int PendingCount => Members.Count(m => m.IsPending);
-    public int TotalPendingCount => PendingCount + PendingStudentNumberChanges.Count + PendingPasswordChanges.Count;
+    public int TotalPendingCount => PendingCount + PendingStudentNumberChanges.Count + PendingPasswordChanges.Count + PendingEnrollmentChanges.Count;
     public int ApprovedCount => Members.Count(m => !m.IsPending);
     public int OfficerCount => Members.Count(m => !m.IsPending && m.Role == UserRole.Officer);
 

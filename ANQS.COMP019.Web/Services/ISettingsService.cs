@@ -5,10 +5,12 @@ namespace ANQS.COMP019.Web.Services;
 public sealed record SettingsOperationResult(
     bool Succeeded,
     string? ErrorField = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool AppliedImmediately = true,
+    bool ReconciledToRegular = false);
 
 /// <summary>
-/// Manages Student Number change requests and self-service course enrollments.
+/// Manages Student Number updates/requests and course enrollment standing workflows.
 /// </summary>
 public interface ISettingsService
 {
@@ -21,4 +23,6 @@ public interface ISettingsService
     Task<SettingsOperationResult> CancelStudentNumberChangeAsync(string userId);
 
     Task<SettingsOperationResult> UpdateEnrollmentsAsync(string userId, UpdateEnrollmentsViewModel model);
+
+    Task<SettingsOperationResult> CancelEnrollmentChangeAsync(string userId);
 }

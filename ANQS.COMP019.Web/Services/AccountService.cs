@@ -364,6 +364,16 @@ public class AccountService(
             await dbContext.SaveChangesAsync();
         }
 
+        var staleEnrollToken = await dbContext.UserTokens.FirstOrDefaultAsync(t =>
+            t.UserId == existingUser.Id &&
+            t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+            t.Name == EnrollmentChangeRequestStore.TokenName);
+        if (staleEnrollToken is not null)
+        {
+            dbContext.UserTokens.Remove(staleEnrollToken);
+            await dbContext.SaveChangesAsync();
+        }
+
         var enrolledCodes = ResolveEnrolledSubjects(model, availableSubjects);
         if (enrolledCodes.Count > 0)
         {

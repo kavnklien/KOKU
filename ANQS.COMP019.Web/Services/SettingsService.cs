@@ -7,11 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace ANQS.COMP019.Web.Services;
 
 /// <summary>
-/// Implements asynchronous user settings workflows for Student Number change requests and enrolled courses.
+/// Implements asynchronous user settings workflows:
+/// Admins apply Student Number and enrollment updates directly; Students/Officers submit changes for Admin approval.
 /// </summary>
 public sealed class SettingsService(
     ApplicationDbContext dbContext,
     UserManager<ApplicationUser> userManager,
+    SignInManager<ApplicationUser> signInManager,
     TimeProvider timeProvider) : ISettingsService
 {
     public async Task<SettingsPageViewModel?> GetSettingsAsync(string userId, bool isAdmin)
@@ -24,6 +26,7 @@ public sealed class SettingsService(
 
         var roles = await userManager.GetRolesAsync(user);
         var roleLabel = ResolveRoleLabel(roles);
+        var effectiveIsAdmin = isAdmin || roles.Contains(Roles.Admin, StringComparer.OrdinalIgnoreCase);
 
         var subjects = await dbContext.Subjects
             .AsNoTracking()
@@ -32,6 +35,7 @@ public sealed class SettingsService(
             .ToListAsync();
 
         var enrolledCodes = await dbContext.StudentSubjects
+            .AsNoTracking()
             .Where(ss => ss.UserId == userId)
             .Select(ss => ss.CourseCode)
             .ToListAsync();
@@ -47,24 +51,51 @@ public sealed class SettingsService(
             })
             .ToList();
 
+        PendingEnrollmentChangeViewModel? pendingEnrollment = null;
+        if (!effectiveIsAdmin)
+        {
+            var tokenRow = await dbContext.UserTokens
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t =>
+                    t.UserId == userId &&
+                    t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+                    t.Name == EnrollmentChangeRequestStore.TokenName);
+
+            if (tokenRow is not null &&
+                EnrollmentChangeRequestStore.TryDeserialize(tokenRow.Value, out var payload) &&
+                payload is not null)
+            {
+                var requestedAtDisplay = KokuTime.ToManila(payload.RequestedAt.UtcDateTime)
+                    .ToString("MMM d, yyyy · h:mm tt");
+
+                pendingEnrollment = new PendingEnrollmentChangeViewModel(
+                    RequestedStanding: payload.Standing,
+                    RequestedCourses: payload.Courses,
+                    RequestedAtDisplay: requestedAtDisplay);
+            }
+        }
+
         return new SettingsPageViewModel
         {
             FullName = $"{user.FirstName} {user.LastName}".Trim(),
             StudentID = user.StudentID,
-            PendingStudentNumber = user.PendingStudentNumber,
-            PendingStudentNumberRequestedAt = user.PendingStudentNumberRequestedAt,
-            HasPendingPasswordChange = !string.IsNullOrWhiteSpace(user.PendingPasswordHash) && user.PendingPasswordRequestedAt.HasValue,
+            PendingStudentNumber = effectiveIsAdmin ? null : user.PendingStudentNumber,
+            PendingStudentNumberRequestedAt = effectiveIsAdmin ? null : user.PendingStudentNumberRequestedAt,
+            HasPendingPasswordChange = !effectiveIsAdmin &&
+                !string.IsNullOrWhiteSpace(user.PendingPasswordHash) &&
+                user.PendingPasswordRequestedAt.HasValue,
             PendingPasswordRequestedAtDisplay = user.PendingPasswordRequestedAt is DateTimeOffset pwReqUtc
                 ? KokuTime.ToManila(pwReqUtc.UtcDateTime).ToString("MMM d, yyyy · h:mm tt")
                 : null,
+            PendingEnrollmentChange = pendingEnrollment,
             RoleLabel = roleLabel,
             AccountStatus = user.AccountStatus,
-            IsAdmin = isAdmin,
+            IsAdmin = effectiveIsAdmin,
             TotalCoursesCount = subjects.Count,
             EnrolledCount = options.Count(o => o.IsEnrolled),
             StudentNumberForm = new RequestStudentNumberChangeViewModel
             {
-                RequestedStudentNumber = user.PendingStudentNumber ?? string.Empty
+                RequestedStudentNumber = effectiveIsAdmin ? string.Empty : (user.PendingStudentNumber ?? string.Empty)
             },
             EnrollmentForm = new UpdateEnrollmentsViewModel
             {
@@ -104,7 +135,9 @@ public sealed class SettingsService(
             u => u.Id != userId &&
                  (u.StudentID == requested ||
                   u.NormalizedUserName == normalized ||
-                  u.PendingStudentNumber == requested));
+                  (u.PendingStudentNumber == requested &&
+                   u.AccountStatus != "REMOVED" &&
+                   u.AccountStatus != "REJECTED")));
 
         if (inUse)
         {
@@ -112,6 +145,38 @@ public sealed class SettingsService(
                 Succeeded: false,
                 ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
                 ErrorMessage: $"Student Number '{requested}' is already registered or has a pending request.");
+        }
+
+        var isAdmin = await userManager.IsInRoleAsync(user, Roles.Admin);
+        if (isAdmin)
+        {
+            // Class President / Admin updates apply directly (no redundant self-approval queue).
+            var setUserNameResult = await userManager.SetUserNameAsync(user, requested);
+            if (!setUserNameResult.Succeeded)
+            {
+                return new SettingsOperationResult(
+                    Succeeded: false,
+                    ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
+                    ErrorMessage: string.Join(" ", setUserNameResult.Errors.Select(e => e.Description)));
+            }
+
+            user.StudentID = requested;
+            user.PendingStudentNumber = null;
+            user.PendingStudentNumberRequestedAt = null;
+
+            var directUpdate = await userManager.UpdateAsync(user);
+            if (!directUpdate.Succeeded)
+            {
+                return new SettingsOperationResult(
+                    Succeeded: false,
+                    ErrorField: nameof(RequestStudentNumberChangeViewModel.RequestedStudentNumber),
+                    ErrorMessage: string.Join(" ", directUpdate.Errors.Select(e => e.Description)));
+            }
+
+            await userManager.UpdateSecurityStampAsync(user);
+            await signInManager.RefreshSignInAsync(user);
+
+            return new SettingsOperationResult(Succeeded: true, AppliedImmediately: true);
         }
 
         user.PendingStudentNumber = requested;
@@ -126,7 +191,7 @@ public sealed class SettingsService(
                 ErrorMessage: string.Join(" ", updateResult.Errors.Select(e => e.Description)));
         }
 
-        return new SettingsOperationResult(Succeeded: true);
+        return new SettingsOperationResult(Succeeded: true, AppliedImmediately: false);
     }
 
     public async Task<SettingsOperationResult> CancelStudentNumberChangeAsync(string userId)
@@ -170,57 +235,100 @@ public sealed class SettingsService(
                 ErrorMessage: "User account could not be found.");
         }
 
+        var isAdmin = await userManager.IsInRoleAsync(user, Roles.Admin);
+
         var availableCodes = await dbContext.Subjects
             .AsNoTracking()
             .Where(s => !s.IsArchived && (s.CourseFolder == null || !s.CourseFolder.IsArchived))
+            .OrderBy(s => s.CourseCode)
             .Select(s => s.CourseCode)
             .ToListAsync();
 
-        var isIrregular = string.Equals(
+        var validation = EnrollmentChangeRequestStore.ValidateSelection(
             model.EnrollmentStatus,
-            RegisterViewModel.Irregular,
-            StringComparison.OrdinalIgnoreCase);
+            model.SelectedSubjects,
+            availableCodes,
+            isAdmin);
 
-        HashSet<string> targetCodes;
-        if (isIrregular)
+        if (!validation.IsValid)
         {
-            var pickedSet = new HashSet<string>(
-                (model.SelectedSubjects ?? []).Where(s => !string.IsNullOrWhiteSpace(s)),
-                StringComparer.OrdinalIgnoreCase);
-
-            targetCodes = availableCodes
-                .Where(pickedSet.Contains)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            if (availableCodes.Count > 0 && targetCodes.Count == 0)
-            {
-                return new SettingsOperationResult(
-                    Succeeded: false,
-                    ErrorField: nameof(UpdateEnrollmentsViewModel.SelectedSubjects),
-                    ErrorMessage: "Select at least one enrolled course.");
-            }
+            return new SettingsOperationResult(
+                Succeeded: false,
+                ErrorField: validation.ErrorField,
+                ErrorMessage: validation.ErrorMessage);
         }
-        else
-        {
-            targetCodes = availableCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
+
+        var requestedStanding = validation.IsIrregular
+            ? RegisterViewModel.Irregular
+            : RegisterViewModel.Regular;
 
         var currentRows = await dbContext.StudentSubjects
             .Where(ss => ss.UserId == userId)
             .ToListAsync();
 
+        var availableSet = new HashSet<string>(availableCodes, StringComparer.OrdinalIgnoreCase);
+        var currentActiveCodes = currentRows
+            .Where(r => availableSet.Contains(r.CourseCode))
+            .Select(r => r.CourseCode)
+            .ToList();
+
+        if (!isAdmin)
+        {
+            if (!EnrollmentChangeRequestStore.HasActualChange(
+                    user.EnrollmentStatus,
+                    currentActiveCodes,
+                    requestedStanding,
+                    validation.TargetCodes))
+            {
+                return new SettingsOperationResult(
+                    Succeeded: false,
+                    ErrorField: nameof(UpdateEnrollmentsViewModel.SelectedSubjects),
+                    ErrorMessage: "No changes detected. Update your standing or selected courses before submitting a request.");
+            }
+
+            var payload = new EnrollmentChangeRequestStore.PendingEnrollmentPayload(
+                Standing: requestedStanding,
+                Courses: validation.TargetCodes.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList(),
+                RequestedAt: timeProvider.GetUtcNow());
+
+            var serialized = EnrollmentChangeRequestStore.Serialize(payload);
+            var existingToken = await dbContext.UserTokens.FirstOrDefaultAsync(t =>
+                t.UserId == userId &&
+                t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+                t.Name == EnrollmentChangeRequestStore.TokenName);
+
+            if (existingToken is null)
+            {
+                dbContext.UserTokens.Add(new IdentityUserToken<string>
+                {
+                    UserId = userId,
+                    LoginProvider = EnrollmentChangeRequestStore.LoginProvider,
+                    Name = EnrollmentChangeRequestStore.TokenName,
+                    Value = serialized
+                });
+            }
+            else
+            {
+                existingToken.Value = serialized;
+            }
+
+            await dbContext.SaveChangesAsync();
+            return new SettingsOperationResult(
+                Succeeded: true,
+                AppliedImmediately: false,
+                ReconciledToRegular: validation.ReconciledToRegular);
+        }
+
+        // Admin applies enrollment standing changes immediately (preserving archived course history).
         var currentSet = currentRows
             .Select(r => r.CourseCode)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var availableSet = new HashSet<string>(availableCodes, StringComparer.OrdinalIgnoreCase);
-
-        // Preserve historical enrollments for archived courses; only modify active course enrollments.
         var toRemove = currentRows
-            .Where(r => availableSet.Contains(r.CourseCode) && !targetCodes.Contains(r.CourseCode))
+            .Where(r => availableSet.Contains(r.CourseCode) && !validation.TargetCodes.Contains(r.CourseCode))
             .ToList();
 
-        var toAdd = targetCodes
+        var toAdd = validation.TargetCodes
             .Where(code => !currentSet.Contains(code))
             .Select(code => new StudentSubject
             {
@@ -239,11 +347,37 @@ public sealed class SettingsService(
             dbContext.StudentSubjects.AddRange(toAdd);
         }
 
-        user.EnrollmentStatus = isIrregular
-            ? RegisterViewModel.Irregular
-            : RegisterViewModel.Regular;
+        user.EnrollmentStatus = requestedStanding;
+
+        var staleToken = await dbContext.UserTokens.FirstOrDefaultAsync(t =>
+            t.UserId == userId &&
+            t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+            t.Name == EnrollmentChangeRequestStore.TokenName);
+        if (staleToken is not null)
+        {
+            dbContext.UserTokens.Remove(staleToken);
+        }
 
         await dbContext.SaveChangesAsync();
+
+        return new SettingsOperationResult(
+            Succeeded: true,
+            AppliedImmediately: true,
+            ReconciledToRegular: validation.ReconciledToRegular);
+    }
+
+    public async Task<SettingsOperationResult> CancelEnrollmentChangeAsync(string userId)
+    {
+        var existingToken = await dbContext.UserTokens.FirstOrDefaultAsync(t =>
+            t.UserId == userId &&
+            t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+            t.Name == EnrollmentChangeRequestStore.TokenName);
+
+        if (existingToken is not null)
+        {
+            dbContext.UserTokens.Remove(existingToken);
+            await dbContext.SaveChangesAsync();
+        }
 
         return new SettingsOperationResult(Succeeded: true);
     }

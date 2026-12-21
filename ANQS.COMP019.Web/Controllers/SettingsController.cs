@@ -60,8 +60,9 @@ public sealed class SettingsController(
             return await RebuildIndexWithErrorsAsync(userId, studentNumberForm: form);
         }
 
-        TempData["SettingsSuccess"] =
-            $"Student Number change request to '{form.RequestedStudentNumber}' submitted for Class President approval.";
+        TempData["SettingsSuccess"] = result.AppliedImmediately
+            ? $"Student Number updated to '{form.RequestedStudentNumber}'."
+            : $"Student Number change request to '{form.RequestedStudentNumber}' submitted for Class President approval.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -103,7 +104,7 @@ public sealed class SettingsController(
 
         if (!ModelState.IsValid)
         {
-            return await RebuildIndexWithErrorsAsync(userId, enrollmentForm: form);
+            return await RebuildIndexWithErrorsAsync(userId, enrollmentForm: form, openEnrollmentEditor: true);
         }
 
         var result = await settingsService.UpdateEnrollmentsAsync(userId, form);
@@ -114,17 +115,48 @@ public sealed class SettingsController(
                 : $"EnrollmentForm.{result.ErrorField}";
             ModelState.AddModelError(key, result.ErrorMessage ?? "Could not update enrolled courses.");
             TempData["SettingsError"] = result.ErrorMessage;
-            return await RebuildIndexWithErrorsAsync(userId, enrollmentForm: form);
+            return await RebuildIndexWithErrorsAsync(userId, enrollmentForm: form, openEnrollmentEditor: true);
         }
 
-        TempData["SettingsSuccess"] = "Your enrolled courses have been updated.";
+        TempData["SettingsSuccess"] = (result.AppliedImmediately, result.ReconciledToRegular) switch
+        {
+            (true, true) => "All active courses are selected, so your standing was updated to Regular (All Courses).",
+            (true, false) => "Your enrolled courses have been updated.",
+            (false, true) => "All active courses are selected, so your request was submitted as Regular (All Courses) for Class President approval.",
+            (false, false) => "Course and standing change request submitted for Class President approval."
+        };
+        return RedirectToAction(nameof(Index));
+    }
+
+    // POST: /Settings/CancelEnrollmentChange
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelEnrollmentChange()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var result = await settingsService.CancelEnrollmentChangeAsync(userId);
+        if (!result.Succeeded)
+        {
+            TempData["SettingsError"] = result.ErrorMessage ?? "Could not cancel course change request.";
+        }
+        else
+        {
+            TempData["SettingsSuccess"] = "Pending course and standing change request cancelled.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
     private async Task<IActionResult> RebuildIndexWithErrorsAsync(
         string userId,
         RequestStudentNumberChangeViewModel? studentNumberForm = null,
-        UpdateEnrollmentsViewModel? enrollmentForm = null)
+        UpdateEnrollmentsViewModel? enrollmentForm = null,
+        bool openEnrollmentEditor = false)
     {
         var shell = await userShellService.BuildShellAsync(User);
         var model = await settingsService.GetSettingsAsync(userId, shell.IsAdmin);
@@ -139,6 +171,10 @@ public sealed class SettingsController(
             StudentID = model.StudentID,
             PendingStudentNumber = model.PendingStudentNumber,
             PendingStudentNumberRequestedAt = model.PendingStudentNumberRequestedAt,
+            HasPendingPasswordChange = model.HasPendingPasswordChange,
+            PendingPasswordRequestedAtDisplay = model.PendingPasswordRequestedAtDisplay,
+            PendingEnrollmentChange = model.PendingEnrollmentChange,
+            OpenEnrollmentEditor = openEnrollmentEditor,
             RoleLabel = model.RoleLabel,
             AccountStatus = model.AccountStatus,
             IsAdmin = model.IsAdmin,

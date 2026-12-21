@@ -82,7 +82,26 @@ public sealed class UserShellService(
             : [];
         var pendingPasswordChanges = pendingPwRequests.Count;
 
-        var pendingApprovals = pendingAccountApprovals + pendingStudentNumberChanges + pendingPasswordChanges;
+        var pendingEnrollmentRequests = role == UserRole.Admin
+            ? await (
+                from t in dbContext.UserTokens.AsNoTracking()
+                join u in dbContext.Users.AsNoTracking() on t.UserId equals u.Id
+                where u.IsApproved &&
+                      u.AccountStatus == "ACTIVE" &&
+                      t.LoginProvider == EnrollmentChangeRequestStore.LoginProvider &&
+                      t.Name == EnrollmentChangeRequestStore.TokenName &&
+                      t.Value != null
+                orderby t.UserId
+                select new { t.UserId, t.Value })
+                .ToListAsync()
+            : [];
+        var pendingEnrollmentChanges = pendingEnrollmentRequests.Count;
+
+        var pendingApprovals =
+            pendingAccountApprovals +
+            pendingStudentNumberChanges +
+            pendingPasswordChanges +
+            pendingEnrollmentChanges;
 
         var nowUtc = KokuTime.UtcNow(timeProvider);
         IQueryable<Announcement> visibleAnnouncementsQuery = dbContext.Announcements
@@ -146,6 +165,20 @@ public sealed class UserShellService(
                 Url: "/Roster",
                 Tone: "alert",
                 EventKey: pwKey));
+        }
+
+        if (role == UserRole.Admin && pendingEnrollmentChanges > 0)
+        {
+            var enrollFingerprint = string.Join('|', pendingEnrollmentRequests.Select(x => $"{x.UserId}:{x.Value}"));
+            var enrollKey = $"pending-enroll:{pendingEnrollmentChanges}:{NotificationReadState.ShortHash(enrollFingerprint)}";
+            notifications.Add(new ShellNotificationItem(
+                Title: pendingEnrollmentChanges == 1
+                    ? "1 pending course/standing change"
+                    : $"{pendingEnrollmentChanges} pending course/standing changes",
+                Subtitle: "Review enrollment change requests in Section Roster",
+                Url: "/Roster",
+                Tone: "alert",
+                EventKey: enrollKey));
         }
 
         var recentAnnouncements = await visibleAnnouncementsQuery
