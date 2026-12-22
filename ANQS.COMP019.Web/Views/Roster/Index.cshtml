@@ -242,7 +242,7 @@
                        aria-label="@(isAdmin ? "Search by name or student number" : "Search by name")" />
             </div>
 
-            <select id="rosterSubjectFilter" class="roster-select roster-dir-select" aria-label="Filter by subject">
+            <select id="rosterSubjectFilter" class="roster-select roster-dir-select roster-dir-subject" aria-label="Filter by subject">
                 <option value="">All Subjects</option>
                 @foreach (var subj in Model.SubjectOptions)
                 {
