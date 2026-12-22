@@ -2722,18 +2722,47 @@ body.nav-collapsed .content {
         grid-template-columns: 1fr
     }
 
+    .roster-dir {
+        padding: 14px;
+    }
+
+    .roster-dir-controls {
+        display: grid;
+        grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+        align-items: stretch;
+        gap: 8px;
+    }
+
     .roster-search, .roster-dir-search {
+        grid-column: 1 / -1;
+        flex: none;
         max-width: none;
         width: 100%;
     }
 
-    .roster-dir-controls {
-        flex-direction: column;
-        align-items: stretch;
+        .roster-dir-search input {
+            height: 44px;
+        }
+
+    .roster-dir-subject {
+        grid-column: 1 / -1;
     }
 
     .roster-dir-select {
+        flex: none;
         width: 100%;
+        min-width: 0;
+        padding: 0 28px 0 10px;
+        background-position: right 8px center;
+        font-size: .78rem;
+    }
+
+    .roster-row {
+        min-width: 0;
+    }
+
+    .roster-name {
+        overflow-wrap: anywhere;
     }
 
     .roster-pw-code {
@@ -2768,12 +2797,15 @@ body.nav-collapsed .content {
     }
 
     .roster-sort {
-        width: 100%
+        display: flex;
+        width: 100%;
+        min-width: 0;
     }
 
-    .roster-select {
-        flex: 1
-    }
+        .roster-sort .roster-select {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
 
     .roster-toast {
         left: 12px;
@@ -4012,6 +4044,7 @@ body.nav-collapsed .content {
 /* ---------- Toolbar ---------- */
 .ann-toolbar {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     margin-bottom: 24px;
     padding: 16px;
@@ -5038,17 +5071,45 @@ body.ann-lock {
         font-size: 1.5rem;
     }
 
+    .ann-toolbar {
+        padding: 12px;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .ann-search-input {
+        min-height: 42px;
+        font-size: 0.9rem;
+    }
+
     .ann-filter-row {
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
+        gap: 5px;
+    }
+
+    .ann-filter-label {
+        flex: none;
+        line-height: 1.2;
+    }
+
+    .ann-chips {
         gap: 6px;
+    }
+
+    .ann-chip {
+        min-height: 34px;
+        padding: 0 12px;
+        font-size: 0.82rem;
     }
 
     .ann-chips-scroll {
         flex-wrap: nowrap;
         width: 100%;
+        max-width: 100%;
         overflow-x: auto;
-        padding-bottom: 6px;
+        padding-bottom: 2px;
+        scrollbar-width: thin;
         -webkit-overflow-scrolling: touch;
     }
 
