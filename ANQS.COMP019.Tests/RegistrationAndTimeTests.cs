@@ -140,6 +140,8 @@ public class RegistrationAndTimeTests
             PendingStudentNumberRequestedAt = DateTimeOffset.UtcNow.AddDays(-2),
             PendingPasswordHash = "stale-hash",
             PendingPasswordRequestedAt = DateTimeOffset.UtcNow.AddDays(-1),
+            LastLoginAt = DateTimeOffset.UtcNow.AddDays(-3),
+            LoginCount = 5,
             LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(5),
             AccessFailedCount = 4,
             PasswordHash = "old-hash"
@@ -168,6 +170,8 @@ public class RegistrationAndTimeTests
         Assert.That(removedUser.PendingStudentNumberRequestedAt, Is.Null);
         Assert.That(removedUser.PendingPasswordHash, Is.Null);
         Assert.That(removedUser.PendingPasswordRequestedAt, Is.Null);
+        Assert.That(removedUser.LastLoginAt, Is.Null);
+        Assert.That(removedUser.LoginCount, Is.Zero);
         Assert.That(removedUser.LockoutEnd, Is.Null);
         Assert.That(removedUser.AccessFailedCount, Is.Zero);
         Assert.That(removedUser.PasswordHash, Is.EqualTo("fresh-hash"));

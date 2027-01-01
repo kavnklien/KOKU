@@ -260,6 +260,7 @@ public sealed class UserShellService(
             FirstName = user.FirstName,
             StudentNumber = user.StudentID,
             Role = role,
+            IsFirstLogin = AccountService.IsFirstLoginSession(user),
             PendingApprovals = pendingApprovals,
             AnnouncementBadge = activeAnnouncements,
             UnreadNotificationCount = unreadCount,
