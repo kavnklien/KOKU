@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218141017_AddSubjectInstructorName";
+    public override string LastMigrationId => "20270101180000_AddUserLoginTracking";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -119,6 +119,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsApproved")
                     .HasColumnType("bit");
 
+                b.Property<DateTimeOffset?>("LastLoginAt")
+                    .HasColumnType("datetimeoffset");
+
                 b.Property<string>("LastName")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -129,6 +132,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<int>("LoginCount")
+                    .HasColumnType("int");
 
                 b.Property<bool>("MustChangePassword")
                     .HasColumnType("bit");

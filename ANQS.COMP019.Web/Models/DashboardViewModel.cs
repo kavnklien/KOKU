@@ -17,10 +17,15 @@ public sealed class UserShell
     public string FirstName { get; init; } = string.Empty;
     public string StudentNumber { get; init; } = string.Empty;
     public UserRole Role { get; init; } = UserRole.Student;
+    public bool IsFirstLogin { get; init; }
     public int PendingApprovals { get; init; }
     public int AnnouncementBadge { get; init; }
     public int UnreadNotificationCount { get; init; }
     public IReadOnlyList<ShellNotificationItem> Notifications { get; init; } = Array.Empty<ShellNotificationItem>();
+
+    public string WelcomeGreeting => IsFirstLogin
+        ? $"Welcome, {FirstName}!"
+        : $"Welcome back, {FirstName}!";
 
     public string RoleLabel => Role switch
     {

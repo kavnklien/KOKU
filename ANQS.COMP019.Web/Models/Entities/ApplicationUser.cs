@@ -40,5 +40,9 @@ namespace ANQS.COMP019.Web.Models.Entities
         public string? PendingPasswordHash { get; set; }
 
         public DateTimeOffset? PendingPasswordRequestedAt { get; set; }
+
+        public DateTimeOffset? LastLoginAt { get; set; }
+
+        public int LoginCount { get; set; }
     }
 }
