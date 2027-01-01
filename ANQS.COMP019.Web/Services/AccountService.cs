@@ -60,6 +60,9 @@ public class AccountService(
             return new LoginResult(LoginOutcome.Unapproved);
         }
 
+        RecordSuccessfulLogin(user, timeProvider.GetUtcNow());
+        await userManager.UpdateAsync(user);
+
         await signInManager.SignInAsync(user, isPersistent: false);
 
         return new LoginResult(
@@ -79,6 +82,17 @@ public class AccountService(
                 CourseTitle = s.CourseTitle
             })
             .ToListAsync();
+
+    public static bool IsFirstLoginSession(ApplicationUser? user) =>
+        user is not null &&
+        user.LoginCount == 1 &&
+        user.LastLoginAt.HasValue;
+
+    public static void RecordSuccessfulLogin(ApplicationUser user, DateTimeOffset utcNow)
+    {
+        user.LoginCount = user.LoginCount < int.MaxValue ? user.LoginCount + 1 : int.MaxValue;
+        user.LastLoginAt = utcNow;
+    }
 
     public static bool CanReRegisterAccount(ApplicationUser? user) =>
         user is not null &&
@@ -104,6 +118,8 @@ public class AccountService(
         user.PendingStudentNumberRequestedAt = null;
         user.PendingPasswordHash = null;
         user.PendingPasswordRequestedAt = null;
+        user.LastLoginAt = null;
+        user.LoginCount = 0;
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
         user.PasswordHash = newPasswordHash;
